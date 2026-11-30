@@ -9,7 +9,7 @@ export interface PlanBadge {
 }
 
 export interface EnterprisePlan {
-  id: 'free' | 'starter' | 'professional' | 'unlimited' | 'starter_cv' | 'professional_cv'
+  id: 'free' | 'essential' | 'starter' | 'professional' | 'unlimited' | 'starter_cv' | 'professional_cv'
   category: string
   name: string
   price: number
@@ -63,6 +63,27 @@ export const ENTERPRISE_JOB_PLANS: EnterprisePlan[] = [
       '3 CV Unlocks',
     ],
     buttonText: 'Select Free Plan',
+    type: 'job_posting',
+  },
+  {
+    id: 'essential',
+    category: 'ESSENTIAL PLAN',
+    name: 'Essential',
+    price: 999,
+    priceDisplay: '₹999.00',
+    period: '/month',
+    subtitle: 'Great for essential hiring needs.',
+    primaryBadge: {
+      icon: 'work',
+      text: '2 Job Posts',
+    },
+    features: [
+      '2 job posts per month',
+      'AI-Powered Candidate Search',
+      'Candidate Search Filters',
+      'Interview Scheduling',
+    ],
+    buttonText: 'Select Essential Plan',
     type: 'job_posting',
   },
   {
@@ -338,7 +359,10 @@ export function useSubscription() {
 
       let jobLimit: number | null = 1
       let cvLimit = current.cvUnlockLimit || 3
-      if (newPlan.id === 'starter') {
+      if (newPlan.id === 'essential') {
+        jobLimit = 2
+        cvLimit = 0
+      } else if (newPlan.id === 'starter') {
         jobLimit = 2
         cvLimit = 50
       } else if (newPlan.id === 'professional') {

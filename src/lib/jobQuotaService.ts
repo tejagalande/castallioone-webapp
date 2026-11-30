@@ -13,6 +13,7 @@ export interface CompanyJobQuota {
 
 export const PLAN_JOB_LIMITS: Record<string, number | null> = {
   free: 1,
+  essential: 2,
   starter: 2,
   professional: 5,
   unlimited: null,
@@ -22,6 +23,7 @@ export const PLAN_JOB_LIMITS: Record<string, number | null> = {
 
 export const PLAN_DISPLAY_NAMES: Record<string, string> = {
   free: 'Free Plan',
+  essential: 'Essential Plan',
   starter: 'Starter Plan',
   professional: 'Professional Plan',
   unlimited: 'Unlimited Enterprise Plan',

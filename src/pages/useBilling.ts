@@ -176,6 +176,7 @@ export const useBilling = () => {
           if (rpcData.transactions && Array.isArray(rpcData.transactions) && rpcData.transactions.length > 0) {
             const planNames: Record<string, string> = {
               free: 'Free Plan',
+              essential: 'Essential Plan (Monthly)',
               starter: 'Starter Plan (Monthly)',
               professional: 'Professional Plan (Monthly)',
               unlimited: 'Unlimited Plan (Monthly)',
@@ -276,6 +277,7 @@ export const useBilling = () => {
           if (dbTxns && dbTxns.length > 0) {
             const planNames: Record<string, string> = {
               free: 'Free Plan',
+              essential: 'Essential Plan (Monthly)',
               starter: 'Starter Plan (Monthly)',
               professional: 'Professional Plan (Monthly)',
               unlimited: 'Unlimited Plan (Monthly)',
