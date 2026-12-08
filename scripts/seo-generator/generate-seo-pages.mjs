@@ -1,342 +1,148 @@
 #!/usr/bin/env node
 /**
- * Castallio One - Programmatic SEO, AEO, and GEO Page Generator
- * -------------------------------------------------------------
- * Reads jobs from jobs.json (exported from Supabase) and generates static, crawlable HTML pages:
+ * Castallio One — Multidisciplinary AEC Static SEO Page & Sitemap Generator
+ * -------------------------------------------------------------------------
+ * Generates accurate, crawlable static HTML pages from normalized Supabase jobs:
+ *   /jobs/                             -> Multidisciplinary AEC Hub
+ *   /jobs/discipline/{discipline}/     -> Discipline directories (Civil, Architecture, Interior, Mechanical, Electrical, MEP, PM, BIM, Quality/Safety)
+ *   /jobs/{state}/                     -> State directories (validated Indian states/UTs)
+ *   /jobs/{state}/{city}/              -> City directories (Mumbai, Navi Mumbai, Thane distinct)
+ *   /jobs/role/{role}/                 -> Canonical occupation directories across India
+ *   /jobs/{state}/{city}/{role}/       -> Active role-city landing pages
+ *   /jobs/job/{id}-{title}-{city}/     -> Individual job detail pages (ONLY page type with JobPosting JSON-LD)
+ *   sitemap-1.xml + sitemap-index.xml
  *
- *   /jobs/                       -> All-India Hub
- *   /jobs/{state}/               -> State page
- *   /jobs/{state}/{city}/        -> City page (all roles)
- *   /jobs/{state}/{city}/{role}/ -> City + Role page (e.g. BIM Engineer jobs in Pune)
- *   /jobs/role/{role}/           -> Role in India page
- *   /jobs/job/{id}-{title}-{city}/ -> Single job page WITH Google JobPosting schema
- *   sitemap-index.xml + sitemap-1.xml
- *   llms.txt for AI engines (ChatGPT, Claude, Perplexity)
+ * Strict guarantees:
+ *   - NEVER falls back to fake/sample jobs in production.
+ *   - Prunes stale/orphaned files in `public/jobs/` before writing fresh output.
+ *   - NEVER defaults unknown locations to Maharashtra.
+ *   - NEVER displays or emits unverified/ambiguous salaries in metadata or JSON-LD.
+ *   - NEVER places JobPosting JSON-LD on directory pages or closed/expired archive pages.
+ *   - Counts unique active listings separately from total positions (`numberOfOpenings`).
  */
 
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import {
+  SITE_BASE_URL,
+  normalizeJobRecord,
+  computeInventoryCounts,
+  getTaxonomy,
+  getLocationDataset,
+} from '../../src/lib/normalization/index.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const rootDir = path.resolve(__dirname, '../../')
 
-/* ===================== 1. CONFIG ===================== */
-const CONFIG = {
-  siteName: 'Castallio One',
-  baseUrl: 'https://castallioone.com',
-  appUrl: 'https://castallioone.com',
-  jobsFile: path.join(__dirname, 'jobs.json'),
-  outDir: path.join(rootDir, 'public'),
-  distSeoDir: path.join(__dirname, 'dist-seo'),
-  favicon: '/favicon-48x48.png',
-  maxJobsOnListing: 30,
-  emptyPages: 'skip',
-  basePath: '/jobs',
-  sameAs: [
-    'https://www.linkedin.com/company/castallio-one'
-  ],
-  contactEmail: 'contact@castallioone.com',
-  ogImage: '/favicon-512x512.png',
-  searchUrlTemplate: 'https://castallioone.com/find-jobs?q={search_term_string}',
+const DEFAULT_BASE_URL = (process.env.SITE_BASE_URL || SITE_BASE_URL).replace(/\/$/, '')
+
+const esc = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const ld = (obj) =>
+  `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
+
+const clip = (s, max) => (s.length <= max ? s : s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…')
+
+const plural = (n, singular, pluralForm = null) =>
+  `${n} ${n === 1 ? singular : pluralForm || `${singular}s`}`
+
+function maxDate(dates) {
+  const valid = dates.filter(Boolean).sort()
+  return valid.length > 0 ? valid[valid.length - 1] : null
 }
 
-const B = CONFIG.basePath.replace(/\/$/, '')
+/**
+ * Pure in-memory index builder used by both static page generation and lifecycle tests.
+ */
+export function buildDirectoryIndexes(rawJobs, { referenceNow = new Date(), classifier } = {}) {
+  const normalizedAll = (rawJobs || []).map((raw) =>
+    normalizeJobRecord(raw, { referenceNow, classifier })
+  )
 
-/* ===================== 2. STATES x CITIES ===================== */
-const STATE_DATA = {
-  'Andhra Pradesh': ['Visakhapatnam', 'Vijayawada', 'Guntur', 'Nellore', 'Kurnool', 'Rajahmundry', 'Tirupati', 'Kakinada', 'Kadapa', 'Anantapur'],
-  'Arunachal Pradesh': ['Itanagar', 'Naharlagun', 'Pasighat', 'Tawang', 'Ziro', 'Bomdila', 'Tezu', 'Along', 'Changlang', 'Roing'],
-  'Assam': ['Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat', 'Nagaon', 'Tinsukia', 'Tezpur', 'Bongaigaon', 'Dhubri', 'Diphu'],
-  'Bihar': ['Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Purnia', 'Darbhanga', 'Bihar Sharif', 'Arrah', 'Begusarai', 'Katihar'],
-  'Chhattisgarh': ['Raipur', 'Bhilai', 'Bilaspur', 'Korba', 'Durg', 'Rajnandgaon', 'Raigarh', 'Jagdalpur', 'Ambikapur', 'Dhamtari'],
-  'Goa': ['Panaji', 'Margao', 'Vasco da Gama', 'Mapusa', 'Ponda', 'Bicholim', 'Curchorem', 'Sanquelim', 'Cuncolim', 'Canacona'],
-  'Gujarat': ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar', 'Jamnagar', 'Gandhinagar', 'Junagadh', 'Anand', 'Bharuch'],
-  'Haryana': ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Karnal', 'Hisar', 'Rohtak', 'Sonipat', 'Yamunanagar', 'Panchkula'],
-  'Himachal Pradesh': ['Shimla', 'Solan', 'Dharamshala', 'Mandi', 'Baddi', 'Kullu', 'Nahan', 'Hamirpur', 'Una', 'Bilaspur'],
-  'Jharkhand': ['Ranchi', 'Jamshedpur', 'Dhanbad', 'Bokaro Steel City', 'Deoghar', 'Hazaribagh', 'Giridih', 'Ramgarh', 'Phusro', 'Medininagar'],
-  'Karnataka': ['Bengaluru', 'Mysuru', 'Hubballi', 'Mangaluru', 'Belagavi', 'Kalaburagi', 'Davanagere', 'Ballari', 'Vijayapura', 'Shivamogga'],
-  'Kerala': ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam', 'Kannur', 'Alappuzha', 'Palakkad', 'Malappuram', 'Kottayam'],
-  'Madhya Pradesh': ['Indore', 'Bhopal', 'Jabalpur', 'Gwalior', 'Ujjain', 'Sagar', 'Dewas', 'Satna', 'Ratlam', 'Rewa'],
-  'Maharashtra': ['Mumbai', 'Pune', 'Nagpur', 'Thane', 'Nashik', 'Navi Mumbai', 'Chhatrapati Sambhajinagar', 'Solapur', 'Kolhapur', 'Amravati'],
-  'Manipur': ['Imphal', 'Thoubal', 'Bishnupur', 'Churachandpur', 'Kakching', 'Ukhrul', 'Senapati', 'Tamenglong', 'Jiribam', 'Moirang'],
-  'Meghalaya': ['Shillong', 'Tura', 'Jowai', 'Nongstoin', 'Baghmara', 'Williamnagar', 'Nongpoh', 'Mawkyrwat', 'Resubelpara', 'Khliehriat'],
-  'Mizoram': ['Aizawl', 'Lunglei', 'Champhai', 'Serchhip', 'Kolasib', 'Saiha', 'Lawngtlai', 'Mamit', 'Khawzawl', 'Hnahthial'],
-  'Nagaland': ['Kohima', 'Dimapur', 'Mokokchung', 'Tuensang', 'Wokha', 'Zunheboto', 'Phek', 'Mon', 'Kiphire', 'Longleng'],
-  'Odisha': ['Bhubaneswar', 'Cuttack', 'Rourkela', 'Berhampur', 'Sambalpur', 'Puri', 'Balasore', 'Bhadrak', 'Baripada', 'Jharsuguda'],
-  'Punjab': ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Bathinda', 'Mohali', 'Pathankot', 'Hoshiarpur', 'Moga', 'Batala'],
-  'Rajasthan': ['Jaipur', 'Jodhpur', 'Kota', 'Bikaner', 'Ajmer', 'Udaipur', 'Bhilwara', 'Alwar', 'Sikar', 'Bharatpur'],
-  'Sikkim': ['Gangtok', 'Namchi', 'Gyalshing', 'Mangan', 'Rangpo', 'Singtam', 'Jorethang', 'Ravangla', 'Pakyong', 'Soreng'],
-  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tiruppur', 'Erode', 'Vellore', 'Tirunelveli', 'Hosur'],
-  'Telangana': ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar', 'Khammam', 'Ramagundam', 'Mahbubnagar', 'Nalgonda', 'Adilabad', 'Siddipet'],
-  'Tripura': ['Agartala', 'Udaipur', 'Dharmanagar', 'Kailasahar', 'Belonia', 'Ambassa', 'Khowai', 'Teliamura', 'Sabroom', 'Bishalgarh'],
-  'Uttar Pradesh': ['Lucknow', 'Kanpur', 'Noida', 'Ghaziabad', 'Agra', 'Varanasi', 'Prayagraj', 'Meerut', 'Bareilly', 'Aligarh'],
-  'Uttarakhand': ['Dehradun', 'Haridwar', 'Roorkee', 'Haldwani', 'Rudrapur', 'Kashipur', 'Rishikesh', 'Pantnagar', 'Nainital', 'Kotdwar'],
-  'West Bengal': ['Kolkata', 'Howrah', 'Durgapur', 'Asansol', 'Siliguri', 'Bardhaman', 'Kharagpur', 'Haldia', 'Malda', 'Baharampur'],
-  'Delhi': ['New Delhi', 'Dwarka', 'Rohini', 'Saket', 'Janakpuri', 'Okhla', 'Narela', 'Pitampura', 'Laxmi Nagar', 'Mayur Vihar'],
-  'Jammu and Kashmir': ['Srinagar', 'Jammu', 'Anantnag', 'Baramulla', 'Sopore', 'Udhampur', 'Kathua', 'Kupwara', 'Pulwama', 'Budgam'],
-  'Ladakh': ['Leh', 'Kargil', 'Diskit', 'Padum'],
-  'Chandigarh': ['Chandigarh'],
-  'Puducherry': ['Puducherry', 'Karaikal', 'Mahe', 'Yanam'],
-  'Andaman and Nicobar Islands': ['Port Blair', 'Diglipur', 'Mayabunder', 'Rangat'],
-  'Dadra and Nagar Haveli and Daman and Diu': ['Daman', 'Silvassa', 'Diu'],
-  'Lakshadweep': ['Kavaratti', 'Agatti', 'Minicoy', 'Amini', 'Andrott'],
-}
+  const activeJobs = normalizedAll
+    .filter((j) => j.isIndexableJob)
+    .sort((a, b) => ((a.datePosted || '') < (b.datePosted || '') ? 1 : -1))
 
-/* ===================== 3. ROLES ===================== */
-const ROLE_ROWS = [
-  ['BIM', 'BIM Engineer', []],
-  ['BIM', 'BIM Coordinator', []],
-  ['BIM', 'BIM Manager', []],
-  ['BIM', 'BIM Modeler', ['bim modeler', 'mepf', 'mepf bim modeler', 'modeler']],
-  ['BIM', 'Revit Modeler', ['revit']],
-  ['BIM', 'CAD Draughtsman', ['autocad', 'draftsman', 'draughtsman', 'cad technician']],
-  ['Civil and Structural', 'Civil Engineer', []],
-  ['Civil and Structural', 'Site Engineer', []],
-  ['Civil and Structural', 'Structural Engineer', ['structural engineering', 'structural']],
-  ['Civil and Structural', 'Quantity Surveyor', ['qs ']],
-  ['Civil and Structural', 'Billing Engineer', []],
-  ['Civil and Structural', 'Planning Engineer', ['primavera', 'scheduler']],
-  ['Civil and Structural', 'QA QC Engineer', ['qa/qc', 'quality engineer', 'qaqc']],
-  ['Civil and Structural', 'Safety Engineer', ['hse', 'ehs', 'safety officer']],
-  ['Civil and Structural', 'Geotechnical Engineer', ['geotech']],
-  ['Civil and Structural', 'Highway Engineer', ['road engineer', 'highway']],
-  ['Civil and Structural', 'Land Surveyor', ['surveyor', 'total station']],
-  ['Civil and Structural', 'Site Supervisor', ['supervisor']],
-  ['Civil and Structural', 'Foreman', []],
-  ['MEP and Electrical', 'MEP Engineer', ['mep']],
-  ['MEP and Electrical', 'Mechanical Engineer', []],
-  ['MEP and Electrical', 'HVAC Engineer', ['hvac']],
-  ['MEP and Electrical', 'Plumbing Engineer', ['plumbing', 'public health engineer']],
-  ['MEP and Electrical', 'Fire Fighting Engineer', ['fire fighting', 'firefighting', 'fire protection']],
-  ['MEP and Electrical', 'Electrical Engineer', ['mep-electrical', 'mep electrical', 'electrical']],
-  ['MEP and Electrical', 'Electrical Design Engineer', []],
-  ['MEP and Electrical', 'ELV Engineer', ['elv', 'low current']],
-  ['Architecture and Design', 'Architect', ['junior architect', 'bim architect', 'architecture']],
-  ['Architecture and Design', 'Interior Designer', ['interior design']],
-  ['Architecture and Design', 'Landscape Architect', ['landscape']],
-  ['Architecture and Design', 'Urban Planner', ['urban planning', 'town planner']],
-  ['Architecture and Design', 'Design Manager', []],
-  ['Construction Management', 'Construction Project Manager', []],
-  ['Construction Management', 'Project Manager', []],
-  ['Construction Management', 'Construction Manager', []],
-  ['Construction Management', 'Contracts Manager', ['contract manager', 'contracts engineer']],
-  ['Construction Management', 'Tender Engineer', ['tendering', 'tender']],
-  ['Construction Management', 'Cost Estimator', ['estimation engineer', 'estimator']],
-  ['Construction Management', 'Procurement Engineer', ['procurement']],
-  ['Construction Management', 'Project Coordinator', []],
-]
+  const retainedClosedOrExpired = normalizedAll.filter(
+    (j) =>
+      !j.authenticity.isDraft &&
+      !j.authenticity.isFlaggedTest &&
+      (j.authenticity.isClosed || j.authenticity.isExpired)
+  )
 
-const CATEGORY_BLURB = {
-  BIM: 'BIM roles cover 3D coordinated modelling, clash detection and information management using tools such as Revit, Navisworks and BIM 360.',
-  'Civil and Structural': 'Civil and structural roles cover site execution, structural design, quantity and billing work, planning, quality and safety on buildings, roads and infrastructure.',
-  'MEP and Electrical': 'MEP and electrical roles cover mechanical, HVAC, plumbing, fire-fighting and electrical design and execution for commercial, residential and industrial projects.',
-  'Architecture and Design': 'Architecture and design roles cover concept and detailed design, interiors, landscape and planning for buildings and urban projects.',
-  'Construction Management': 'Construction management roles cover project delivery, contracts, tendering, estimating and procurement across the project lifecycle.',
-}
-
-/* ===================== 4. HELPERS ===================== */
-const slug = (s) => String(s).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
-const clip = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…')
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
-const inr = (n) => '₹' + Number(n).toLocaleString('en-IN')
-const today = new Date()
-const todayISO = today.toISOString().slice(0, 10)
-const monthYear = today.toLocaleString('en-IN', { month: 'long', year: 'numeric' })
-
-const orgLd = () => ({
-  '@type': 'Organization',
-  name: CONFIG.siteName,
-  url: CONFIG.baseUrl,
-  logo: CONFIG.baseUrl + CONFIG.favicon,
-  description: `${CONFIG.siteName} is an AEC (architecture, engineering and construction) network and hiring platform in India.`,
-  ...(CONFIG.sameAs.length ? { sameAs: CONFIG.sameAs } : {}),
-  ...(CONFIG.contactEmail ? { email: CONFIG.contactEmail } : {}),
-})
-
-const websiteLd = () => ({
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: CONFIG.siteName,
-  url: CONFIG.baseUrl,
-  inLanguage: 'en-IN',
-  ...(CONFIG.searchUrlTemplate
-    ? {
-        potentialAction: {
-          '@type': 'SearchAction',
-          target: { '@type': 'EntryPoint', urlTemplate: CONFIG.searchUrlTemplate },
-          'query-input': 'required name=search_term_string',
-        },
-      }
-    : {}),
-})
-
-const faqLd = (qa) => ({
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: qa.map(([q, a]) => ({
-    '@type': 'Question',
-    name: q,
-    acceptedAnswer: { '@type': 'Answer', text: a },
-  })),
-})
-
-const faqBlock = (qa) =>
-  qa.length
-    ? `<h2>Frequently asked questions</h2>` +
-      qa.map(([q, a]) => `<details open><summary><strong>${esc(q)}</strong></summary><p>${esc(a)}</p></details>`).join('')
-    : ''
-
-const topN = (arr, k) => {
-  const m = {}
-  arr.forEach((x) => {
-    m[x] = (m[x] || 0) + 1
-  })
-  return Object.entries(m)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, k)
-    .map(([x, v]) => `${x} (${v})`)
-    .join(', ')
-}
-
-const addDays = (iso, d) => {
-  const t = new Date(iso)
-  t.setDate(t.getDate() + d)
-  return t.toISOString().slice(0, 10)
-}
-
-/* ===================== 5. BUILD LOOKUPS ===================== */
-const STATES = Object.entries(STATE_DATA).map(([name, cities]) => ({
-  name,
-  slug: slug(name),
-  cities: cities.map((c) => ({ name: c, slug: slug(c) })),
-}))
-const STATE_BY_SLUG = Object.fromEntries(STATES.map((s) => [s.slug, s]))
-const ROLES = ROLE_ROWS.map(([cat, name, kw]) => ({
-  cat,
-  name,
-  slug: slug(name),
-  keywords: [name.toLowerCase(), ...kw.map((k) => k.toLowerCase())],
-}))
-const ROLE_BY_SLUG = Object.fromEntries(ROLES.map((r) => [r.slug, r]))
-const KEYWORD_LIST = ROLES.flatMap((r) => r.keywords.map((k) => ({ k, r }))).sort((a, b) => b.k.length - a.k.length)
-
-const matchRole = (title) => {
-  const t = ' ' + String(title).toLowerCase() + ' '
-  const hit = KEYWORD_LIST.find(({ k }) => t.includes(k))
-  return hit ? hit.r : null
-}
-
-/* ===================== 6. SAMPLE / REAL JOBS ===================== */
-const SAMPLE_JOBS = [
-  { id: 'S1', title: 'Senior BIM Coordinator', company: 'Shapoorji Pallonji', city: 'Pune', state: 'Maharashtra', description: 'Coordinate multi-discipline Revit models and run Navisworks clash detection. Minimum 5 years experience.', salaryMin: 60000, salaryMax: 90000, applyUrl: 'https://castallioone.com/jobs/S1' },
-  { id: 'S2', title: 'BIM Engineer', company: 'L&T Construction', city: 'Pune', state: 'Maharashtra', description: 'Prepare LOD 300-400 models for commercial projects in Revit.', salaryMin: 45000, salaryMax: 70000, applyUrl: 'https://castallioone.com/jobs/S2' },
-  { id: 'S3', title: 'Site Engineer - Civil', company: 'Tata Projects', city: 'Mumbai', state: 'Maharashtra', description: 'Execution of high-rise RCC structures at site.', salaryMin: 40000, salaryMax: 65000, applyUrl: 'https://castallioone.com/jobs/S3' },
-  { id: 'S4', title: 'MEP Engineer (HVAC)', company: 'Voltas Limited', city: 'Bengaluru', state: 'Karnataka', description: 'Design and supervise HVAC ducting and chilled water installation.', salaryMin: 55000, salaryMax: 85000, applyUrl: 'https://castallioone.com/jobs/S4' },
-  { id: 'S5', title: 'Structural Engineer', company: 'Afcons Infrastructure', city: 'Hyderabad', state: 'Telangana', description: 'Design of RCC and steel structures using ETABS and STAAD Pro.', salaryMin: 50000, salaryMax: 80000, applyUrl: 'https://castallioone.com/jobs/S5' },
-  { id: 'S6', title: 'Construction Project Manager', company: 'Godrej Properties', city: 'Gurugram', state: 'Haryana', description: 'Lead end-to-end delivery of luxury high-rise residential projects.', salaryMin: 90000, salaryMax: 150000, applyUrl: 'https://castallioone.com/jobs/S6' },
-]
-
-function loadJobs() {
-  if (process.argv.includes('--sample')) {
-    console.log('ℹ️ Running in --sample test mode with mock AEC jobs.')
-    return SAMPLE_JOBS
+  const idx = {
+    state: new Map(),
+    city: new Map(),
+    cityRole: new Map(),
+    role: new Map(),
+    discipline: new Map(),
   }
-  if (!fs.existsSync(CONFIG.jobsFile)) {
-    console.warn(`\n[!] ${CONFIG.jobsFile} not found. Running with sample mock data.\n    Export your real jobs first with "npm run seo:export" or use --sample.\n`)
-    return SAMPLE_JOBS
-  }
-  try {
-    const raw = fs.readFileSync(CONFIG.jobsFile, 'utf8')
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      console.warn('⚠️ jobs.json is empty. Falling back to sample dataset.')
-      return SAMPLE_JOBS
+
+  const addUnique = (map, key, job) => {
+    if (!map.has(key)) map.set(key, [])
+    const list = map.get(key)
+    if (!list.some((existing) => existing.id === job.id)) {
+      list.push(job)
     }
-    return parsed
-  } catch (err) {
-    console.error('❌ Could not parse jobs.json:', err.message)
-    return SAMPLE_JOBS
   }
-}
 
-const TYPE_MAP = {
-  fulltime: 'FULL_TIME',
-  full_time: 'FULL_TIME',
-  parttime: 'PART_TIME',
-  part_time: 'PART_TIME',
-  contract: 'CONTRACTOR',
-  contractor: 'CONTRACTOR',
-  intern: 'INTERN',
-  internship: 'INTERN',
-  temporary: 'TEMPORARY',
-}
+  for (const job of activeJobs) {
+    // Disciplines (deduplicated per job ID)
+    for (const disc of job.classification.disciplines) {
+      addUnique(idx.discipline, disc.slug, job)
+    }
 
-function normalise(raw) {
-  const st = STATE_BY_SLUG[slug(raw.state || '')]
-  if (!st) {
-    console.warn(`  skip job ${raw.id}: unknown state "${raw.state}"`)
-    return null
-  }
-  let ct = st.cities.find((c) => c.slug === slug(raw.city || ''))
-  if (!ct) {
-    ct = { name: raw.city, slug: slug(raw.city) }
-    st.cities.push(ct)
-  }
-  // Match role: prioritize title keywords, then fallback to explicit role/category
-  let role = matchRole(raw.title)
-  if (!role && raw.role) {
-    role = ROLE_BY_SLUG[slug(raw.role)] || matchRole(raw.role)
-  }
-  if (!role) {
-    console.warn(`  skip job ${raw.id}: no role matched for "${raw.title}"`)
-    return null
-  }
-  const datePosted = (raw.datePosted || todayISO).slice(0, 10)
-  const validThrough = (raw.validThrough || addDays(datePosted, 30)).slice(0, 10)
-  if (validThrough < todayISO) return null
+    // Primary + secondary roles (deduplicated per job ID)
+    const jobRoles = [
+      job.classification.primaryRole,
+      ...job.classification.secondaryRoles,
+    ].filter(Boolean)
 
-  const type = TYPE_MAP[String(raw.employmentType || 'full_time').toLowerCase().replace(/[\s-]/g, '_')] || 'FULL_TIME'
-  const id = String(raw.id)
+    for (const role of jobRoles) {
+      addUnique(idx.role, role.slug, job)
+    }
+
+    // Verified cities (Mumbai, Navi Mumbai, Thane strictly distinct)
+    for (const loc of job.locations.verifiedCities) {
+      addUnique(idx.state, loc.stateSlug, job)
+      addUnique(idx.city, `${loc.stateSlug}/${loc.citySlug}`, job)
+      for (const role of jobRoles) {
+        addUnique(idx.cityRole, `${loc.stateSlug}/${loc.citySlug}/${role.slug}`, job)
+      }
+    }
+  }
+
   return {
-    id,
-    title: String(raw.title),
-    company: raw.company || CONFIG.siteName,
-    desc: raw.description || '',
-    state: st.name,
-    stateSlug: st.slug,
-    city: ct.name,
-    citySlug: ct.slug,
-    role,
-    datePosted,
-    validThrough,
-    type,
-    salaryMin: raw.salaryMin,
-    salaryMax: raw.salaryMax,
-    applyUrl: raw.applyUrl || `${CONFIG.appUrl}/jobs/${id}`,
-    remote: !!raw.remote,
-    experienceMonths: raw.experienceMonths,
-    skills: raw.skills,
-    url: `${B}/job/${slug(id)}-${slug(raw.title)}-${ct.slug}/`,
+    normalizedAll,
+    activeJobs,
+    retainedClosedOrExpired,
+    idx,
+    overallCounts: computeInventoryCounts(activeJobs),
   }
 }
 
-/* ===================== 7. INDEXES ===================== */
-const idx = { state: new Map(), city: new Map(), cityRole: new Map(), role: new Map() }
-const add = (m, k, j) => {
-  if (!m.has(k)) m.set(k, [])
-  m.get(k).push(j)
-}
-const get = (m, k) => m.get(k) || []
-
-/* ===================== 8. HTML LAYOUT ===================== */
-const SITEMAP = []
-
-function layout({ title, desc, url, noindex, crumbs, h1, intro, body, extraLd = [], quick = '', faq = [] }) {
-  const canonical = CONFIG.baseUrl + url
+function renderLayout({
+  baseUrl,
+  title,
+  desc,
+  urlPath,
+  noindex,
+  crumbs,
+  h1,
+  introHtml,
+  bodyHtml,
+  extraLd = [],
+  lastModified,
+}) {
+  const canonical = `${baseUrl}${urlPath}`
   const crumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -344,22 +150,16 @@ function layout({ title, desc, url, noindex, crumbs, h1, intro, body, extraLd = 
       '@type': 'ListItem',
       position: i + 1,
       name: c.name,
-      item: CONFIG.baseUrl + c.url,
+      item: `${baseUrl}${c.url}`,
     })),
   }
-  const webPageLd = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: title,
-    description: desc,
-    url: canonical,
-    inLanguage: 'en-IN',
-    dateModified: todayISO,
-    isPartOf: { '@type': 'WebSite', name: CONFIG.siteName, url: CONFIG.baseUrl },
-    publisher: orgLd(),
-  }
-  const nav = crumbs
-    .map((c, i) => (i === crumbs.length - 1 ? `<span>${esc(c.name)}</span>` : `<a href="${c.url}">${esc(c.name)}</a>`))
+
+  const navHtml = crumbs
+    .map((c, i) =>
+      i === crumbs.length - 1
+        ? `<span>${esc(c.name)}</span>`
+        : `<a href="${esc(c.url)}">${esc(c.name)}</a>`
+    )
     .join(' › ')
 
   return `<!doctype html>
@@ -367,616 +167,757 @@ function layout({ title, desc, url, noindex, crumbs, h1, intro, body, extraLd = 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(clip(title, 65))}</title>
+<title>${esc(clip(title, 68))}</title>
 <meta name="description" content="${esc(clip(desc, 158))}">
-<meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-snippet:-1,max-image-preview:large'}">
-<link rel="canonical" href="${canonical}">
-<link rel="icon" href="${CONFIG.favicon}" sizes="48x48">
+<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-snippet:-1, max-image-preview:large'}">
+<link rel="canonical" href="${esc(canonical)}">
+<link rel="icon" href="/favicon-48x48.png" sizes="48x48">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="${esc(CONFIG.siteName)}">
-<meta property="og:title" content="${esc(clip(title, 65))}">
+<meta property="og:site_name" content="Castallio One">
+<meta property="og:title" content="${esc(clip(title, 68))}">
 <meta property="og:description" content="${esc(clip(desc, 158))}">
-<meta property="og:url" content="${canonical}">
+<meta property="og:url" content="${esc(canonical)}">
 <meta property="og:locale" content="en_IN">
-${CONFIG.ogImage ? `<meta property="og:image" content="${CONFIG.baseUrl}${CONFIG.ogImage}">` : ''}
+<meta property="og:image" content="${esc(baseUrl)}/favicon-512x512.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="alternate" hreflang="en-IN" href="${canonical}">
 ${ld(crumbLd)}
-${[webPageLd, ...extraLd, ...(faq.length ? [faqLd(faq)] : [])].map(ld).join('\n')}
+${extraLd.map(ld).join('\n')}
 <style>
-:root{--primary:#0284c7;--primary-hover:#0369a1;--bg:#0b0f19;--card-bg:#111827;--border:#1f293d;--text:#f3f4f6;--muted:#9ca3af}
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;color:var(--text);background:var(--bg);line-height:1.6}
-header,main,footer{max-width:960px;margin:0 auto;padding:18px}
-header{border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-header a.logo{font-weight:700;font-size:20px;text-decoration:none;color:#38bdf8;display:flex;align-items:center;gap:8px}
-nav.crumbs{font-size:14px;color:var(--muted);margin:16px 0 8px}
-nav.crumbs a{color:#38bdf8;text-decoration:none}
-h1{font-size:30px;line-height:1.25;margin:8px 0 16px;color:#fff}
-h2{font-size:20px;margin-top:32px;color:#e2e8f0}
-ul.jobs{list-style:none;padding:0;display:flex;flex-direction:column;gap:12px}
-li.card{background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px 20px;transition:border-color .2s}
-li.card:hover{border-color:#38bdf8}
-li.card a{color:#38bdf8;text-decoration:none;font-size:18px}
-ul.chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-ul.chips a{display:inline-block;background:#1e293b;border:1px solid var(--border);border-radius:999px;padding:6px 14px;text-decoration:none;color:#93c5fd;font-size:13px}
-ul.chips a:hover{background:#2563eb;color:#fff}
-a.btn{display:inline-block;background:#0284c7;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:8px}
-a.btn:hover{background:#0369a1}
-footer{font-size:13px;color:var(--muted);border-top:1px solid var(--border);margin-top:40px;text-align:center}
-.quick{background:rgba(2,132,199,0.12);border-left:4px solid #0284c7;padding:12px 16px;border-radius:6px;margin:16px 0}
-details{background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin:10px 0}
-summary{cursor:pointer;color:#38bdf8}
+:root{--primary:#00418f;--primary-dark:#002b61;--bg:#f8fafc;--card:#ffffff;--border:#e2e8f0;--ink:#0f172a;--muted:#475569}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:0;color:var(--ink);background:var(--bg);line-height:1.6}
+header{background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.wrap{max-width:1020px;margin:0 auto;padding:16px}
+.head-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-weight:700;font-size:18px;text-decoration:none;color:var(--primary);display:inline-flex;align-items:center;gap:8px}
+nav.top-nav{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:14px;font-weight:600}
+nav.top-nav a{color:var(--ink);text-decoration:none}
+nav.top-nav a.btn-sm{background:var(--primary);color:#fff;padding:7px 14px;border-radius:7px}
+nav.crumbs{font-size:13px;color:var(--muted);margin:8px 0 14px}
+nav.crumbs a{color:var(--primary);text-decoration:none}
+h1{font-size:28px;line-height:1.25;margin:0 0 10px;color:var(--ink)}
+h2{font-size:20px;margin:28px 0 12px;color:var(--ink)}
+.lead{color:var(--muted);font-size:15px;margin:0 0 18px}
+.notice-closed{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px 16px;border-radius:8px;margin:16px 0;font-weight:600}
+ul.jobs{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
+li.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+li.card a.job-link{color:var(--ink);text-decoration:none;font-size:17px;font-weight:700}
+li.card a.job-link:hover{color:var(--primary)}
+.meta-row{font-size:13.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:8px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.badge{font-size:11.5px;font-weight:700;background:#e8f0fb;color:var(--primary);padding:2px 8px;border-radius:5px}
+.badge-muted{background:#f1f5f9;color:var(--muted)}
+ul.chips{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+ul.chips a{display:inline-block;background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 13px;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600}
+ul.chips a:hover{border-color:var(--primary);color:var(--primary)}
+a.btn{display:inline-block;background:var(--primary);color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;margin-top:10px}
+a.btn:hover{background:var(--primary-dark)}
+.summary-box{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:18px 0;font-size:14px;color:#334155}
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--border);margin-top:44px;padding:24px 16px;text-align:center}
+footer a{color:var(--muted);text-decoration:none;margin:0 8px}
 </style>
 </head>
 <body>
 <header>
-  <a class="logo" href="${CONFIG.baseUrl}">
-    <img src="/app_icon.png" width="28" height="28" alt="" style="border-radius:6px;" />
-    ${esc(CONFIG.siteName)}
-  </a>
-  <a class="btn" style="padding:6px 14px;font-size:13px;" href="${CONFIG.appUrl}/signin">Sign In</a>
+  <div class="wrap head-inner">
+    <a class="logo" href="/">
+      <img src="/app_icon.png" width="28" height="28" alt="Castallio One" style="border-radius:6px;">
+      Castallio One
+    </a>
+    <nav class="top-nav" aria-label="Primary navigation">
+      <a href="/jobs/">Find Jobs</a>
+      <a href="/hire/">Hire Talent</a>
+      <a href="/blog">Career Guides</a>
+      <a class="btn-sm" href="/signin">Sign In</a>
+    </nav>
+  </div>
 </header>
-<main>
-<nav class="crumbs" aria-label="Breadcrumb">${nav}</nav>
-<h1>${esc(h1)}</h1>
-${quick ? `<div class="quick"><strong>Quick answer:</strong> ${esc(quick)}</div>` : ''}
-<p style="color:var(--muted);">${intro}</p>
-${body}
-${faqBlock(faq)}
+<main class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb">${navHtml}</nav>
+  <h1>${esc(h1)}</h1>
+  <p class="lead">${introHtml}</p>
+  ${bodyHtml}
 </main>
-<footer>© ${today.getFullYear()} ${esc(CONFIG.siteName)} · AEC Talent &amp; Requisitions across India · Updated <time datetime="${todayISO}">${esc(monthYear)}</time></footer>
+<footer>
+  <div>&copy; ${new Date().getFullYear()} Castallio One · Architecture, Engineering &amp; Construction Hiring${lastModified ? ` · Inventory updated <time datetime="${esc(lastModified)}">${esc(lastModified)}</time>` : ''}</div>
+  <div style="margin-top:8px;">
+    <a href="/jobs/">Jobs Directory</a>
+    <a href="/hire/">Hire Talent</a>
+    <a href="/blog">Career Guides</a>
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/terms">Terms</a>
+  </div>
+</footer>
 </body>
 </html>`
 }
 
-function writePage(url, html, indexable, lastmod) {
-  // 1. Write to dist-seo
-  const dirDist = path.join(CONFIG.distSeoDir, url)
-  fs.mkdirSync(dirDist, { recursive: true })
-  fs.writeFileSync(path.join(dirDist, 'index.html'), html)
+function renderJobCard(job) {
+  const locText =
+    job.primaryCity && job.primaryState
+      ? `${job.primaryCity}, ${job.primaryState}`
+      : job.locations.primary.isRemote
+      ? 'Remote (India)'
+      : job.locations.primary.rawInput
 
-  // 2. Also write directly to public folder so Vite builds include it
-  const dirPublic = path.join(CONFIG.outDir, url)
-  fs.mkdirSync(dirPublic, { recursive: true })
-  fs.writeFileSync(path.join(dirPublic, 'index.html'), html)
+  const salaryPart = job.salary.publicDisplay ? `<span>· ${esc(job.salary.publicDisplay)}</span>` : ''
+  const expPart = job.experience ? `<span>· Exp: ${esc(job.experience)}</span>` : ''
+  const openingsPart =
+    job.numberOfOpenings > 1
+      ? `<span class="badge badge-muted">${job.numberOfOpenings} openings</span>`
+      : ''
 
-  if (indexable) {
-    SITEMAP.push({ loc: CONFIG.baseUrl + url, lastmod: lastmod || todayISO })
-  }
+  return `<li class="card">
+    <div class="badges">
+      <span class="badge">${esc(job.classification.primaryDiscipline?.shortName || 'AEC')}</span>
+      <span class="badge badge-muted">${esc(job.classification.workArrangement.label)}</span>
+      ${openingsPart}
+    </div>
+    <a class="job-link" href="${esc(job.canonicalJobPath)}">${esc(job.originalTitle)}</a>
+    <div class="meta-row">
+      <span><strong>${esc(job.companyName)}</strong>${job.isEmployerVerified ? ' (Verified Employer)' : ''}</span>
+      <span>· ${esc(locText)}</span>
+      ${expPart}
+      ${salaryPart}
+      ${job.datePosted ? `<span>· Posted ${esc(job.datePosted)}</span>` : ''}
+    </div>
+  </li>`
 }
 
-const chips = (items) =>
-  items.length
-    ? `<ul class="chips">${items.map((i) => `<li><a href="${i.url}">${esc(i.text)}</a></li>`).join('')}</ul>`
-    : ''
-
-const salaryText = (j) =>
-  j.salaryMin ? ` · ${inr(j.salaryMin)}${j.salaryMax ? ' - ' + inr(j.salaryMax) : '+'} / month` : ''
-
-const card = (j) =>
-  `<li class="card"><a href="${j.url}"><strong>${esc(j.title)}</strong></a><br><span style="color:#94a3b8;">${esc(j.company)} · ${esc(j.city)}, ${esc(j.state)}${salaryText(j)}</span><br><small style="color:#64748b;">Posted ${j.datePosted}</small></li>`
-
-const jobList = (jobs) =>
-  jobs.length
-    ? `<ul class="jobs">${jobs.slice(0, CONFIG.maxJobsOnListing).map(card).join('')}</ul>`
-    : `<p>No open positions right now. <a href="${CONFIG.appUrl}/signup" style="color:#38bdf8;">Create a free talent profile</a> on ${esc(CONFIG.siteName)} to get matched.</p>`
-
-const cta = (text) => `<p><a class="btn" href="${CONFIG.appUrl}/find-jobs">${esc(text)}</a></p>`
-
-const collectionLd = (name, url, jobs) => ({
-  '@context': 'https://schema.org',
-  '@type': 'CollectionPage',
-  name,
-  url: CONFIG.baseUrl + url,
-  mainEntity: {
-    '@type': 'ItemList',
-    itemListElement: jobs.slice(0, CONFIG.maxJobsOnListing).map((j, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      url: CONFIG.baseUrl + j.url,
-    })),
-  },
-})
-
-/* ===================== 8b. AEO: Quick answer + FAQ ===================== */
-function faqFor(kind, c) {
-  const jobs = c.jobs
-  const n = jobs.length
-  const site = CONFIG.siteName
-  if (!n) return { quick: '', faq: [] }
-
-  const sal = jobs.filter((j) => j.salaryMin)
-  const lo = sal.length ? Math.min(...sal.map((j) => j.salaryMin)) : null
-  const hi = sal.length ? Math.max(...sal.map((j) => j.salaryMax || j.salaryMin)) : null
-  const companies = [...new Set(jobs.map((j) => j.company))]
-
-  const salaryQA = (what) =>
-    lo
-      ? [
-          `What is the salary for ${what}?`,
-          `Listed jobs on ${site} offer ${inr(lo)}${hi && hi !== lo ? ' to ' + inr(hi) : ''} per month. Actual compensation varies by experience, software skill level and employer.`,
-        ]
-      : null
-
-  const companyQA = (where) =>
-    companies.length
-      ? [
-          `Which companies are hiring ${where}?`,
-          `Employers with open listings on ${site} include ${companies.slice(0, 5).join(', ')}.`,
-        ]
-      : null
-
-  let qa = []
-  if (kind === 'cityRole') {
-    const { st, ct, role } = c
-    const w = `${role.name} jobs in ${ct.name}`
-    qa = [
-      [`How many ${w} are there?`, `As of ${monthYear}, ${site} lists ${plural(n, 'open ' + role.name + ' position')} in ${ct.name}, ${st.name}.`],
-      companyQA(`${role.name} in ${ct.name}`),
-      salaryQA(`a ${role.name} in ${ct.name}`),
-      [`How do I apply for ${w}?`, `Open any listing on ${site}, review qualifications, and apply directly via your verified Castallio profile.`],
-    ]
-  } else if (kind === 'city') {
-    const { st, ct } = c
-    qa = [
-      [`How many AEC jobs are there in ${ct.name}?`, `As of ${monthYear}, ${site} lists ${plural(n, 'open AEC job')} in ${ct.name}, ${st.name}.`],
-      [`Which AEC roles are most in demand in ${ct.name}?`, `The most listings on ${site} are for: ${topN(jobs.map((j) => j.role.name), 3)}.`],
-      companyQA(`in ${ct.name}`),
-      salaryQA(`AEC jobs in ${ct.name}`),
-    ]
-  } else if (kind === 'state') {
-    const { st } = c
-    qa = [
-      [`How many AEC jobs are there in ${st.name}?`, `As of ${monthYear}, ${site} lists ${plural(n, 'open AEC job')} in ${st.name}.`],
-      [`Which cities in ${st.name} have the most AEC jobs?`, `The most listings are in: ${topN(jobs.map((j) => j.city), 3)}.`],
-      [`Which AEC roles are hiring in ${st.name}?`, `The most listings are for: ${topN(jobs.map((j) => j.role.name), 3)}.`],
-      companyQA(`in ${st.name}`),
-      salaryQA(`AEC jobs in ${st.name}`),
-    ]
-  } else if (kind === 'role') {
-    const { role } = c
-    qa = [
-      [`How many ${role.name} jobs are there in India?`, `As of ${monthYear}, ${site} lists ${plural(n, 'open ' + role.name + ' position')} across India.`],
-      [`Which cities have the most ${role.name} jobs?`, `The most listings are in: ${topN(jobs.map((j) => j.city), 3)}.`],
-      companyQA(`${role.name} in India`),
-      salaryQA(`a ${role.name} in India`),
-    ]
-  } else if (kind === 'hub') {
-    qa = [
-      [`What is ${site}?`, `${site} is a precision BIM and AEC network connecting engineers, modelers, and architects with world-class firms across India.`],
-      [`How many AEC jobs are listed on ${site}?`, `As of ${monthYear}, ${site} lists ${plural(n, 'open job')} across India.`],
-      [`Which states have the most AEC jobs?`, `The top hiring states are: ${topN(jobs.map((j) => j.state), 3)}.`],
-      [`Which AEC roles are hiring most?`, `The top roles in demand are: ${topN(jobs.map((j) => j.role.name), 3)}.`],
-    ]
-  }
-  qa = qa.filter(Boolean)
-  return { quick: qa[0] ? qa[0][1] : '', faq: qa }
+function renderChips(items) {
+  if (!items.length) return ''
+  return `<ul class="chips">${items
+    .map((i) => `<li><a href="${esc(i.url)}">${esc(i.text)}</a></li>`)
+    .join('')}</ul>`
 }
 
-function jobFaq(j) {
-  const qa = [
-    [`Where is this ${j.title} job located?`, `${j.city}, ${j.state}, India.`],
-    [`Who is hiring for this role?`, `${j.company}.`],
-    [`Until when can I apply?`, `Applications are open until ${j.validThrough}.`],
-  ]
-  if (j.salaryMin) {
-    qa.push([
-      `What is the salary for this job?`,
-      `${inr(j.salaryMin)}${j.salaryMax ? ' to ' + inr(j.salaryMax) : ''} per month, as listed by the employer.`,
-    ])
-  }
+function renderSalarySummary(jobs, scopeLabel) {
+  const verifiedMonthly = jobs.filter(
+    (j) => j.salary.status === 'verified' && j.salary.payPeriod === 'MONTH' && j.salary.verifiedMin
+  )
+  // Require minimum sample size of 3 verified salaries so 1 listing is NEVER presented as a market benchmark
+  if (verifiedMonthly.length < 3) return ''
+  const lo = Math.min(...verifiedMonthly.map((j) => j.salary.verifiedMin))
+  const hi = Math.max(...verifiedMonthly.map((j) => j.salary.verifiedMax || j.salary.verifiedMin))
+  const dates = verifiedMonthly.map((j) => j.datePosted).filter(Boolean).sort()
+  const periodLabel = dates.length ? `${dates[0]} to ${dates[dates.length - 1]}` : 'current active inventory'
+  return `<div class="summary-box"><strong>Verified Platform Salary Snapshot:</strong> Across ${verifiedMonthly.length} active ${esc(scopeLabel)} listings with verified monthly pay on Castallio One (${esc(periodLabel)}), advertised monthly compensation ranges from ₹${lo.toLocaleString('en-IN')} to ₹${hi.toLocaleString('en-IN')}. This reflects current Castallio One listings only, not a market-wide salary survey.</div>`
+}
+
+function buildCollectionLd(baseUrl, name, urlPath, jobs) {
   return {
-    quick: `${j.title} at ${j.company} in ${j.city}, ${j.state}. Posted ${j.datePosted}; apply by ${j.validThrough}.`,
-    faq: qa,
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name,
+    url: `${baseUrl}${urlPath}`,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: jobs.length,
+      itemListElement: jobs.slice(0, 30).map((j, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: `${baseUrl}${j.canonicalJobPath}`,
+      })),
+    },
   }
 }
 
-/* ===================== 9. PAGE GENERATORS ===================== */
-const skipEmpty = (n) => n === 0 && CONFIG.emptyPages === 'skip'
+function buildJobPostingLd(baseUrl, job) {
+  const fullDesc = [
+    job.description,
+    job.responsibilities ? `Responsibilities:\n${job.responsibilities}` : '',
+    job.technicalRequirements ? `Requirements:\n${job.technicalRequirements}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 
-function pageCityRole(st, ct, role) {
-  const jobs = get(idx.cityRole, `${st.slug}/${ct.slug}/${role.slug}`)
-  const n = jobs.length
-  if (skipEmpty(n)) return
+  const empTypes = job.classification.employmentTypes.map((e) => e.schemaValue)
+  const validThrough = job.employerDeadline || job.freshnessExpiresAt || null
 
-  const url = `${B}/${st.slug}/${ct.slug}/${role.slug}/`
-  const title = n
-    ? `${plural(n, role.name + ' Job')} in ${ct.name} | ${CONFIG.siteName}`
-    : `${role.name} Jobs in ${ct.name} | ${CONFIG.siteName}`
-  const desc = n
-    ? `${plural(n, role.name + ' opening')} in ${ct.name}, ${st.name} - updated ${monthYear}. Apply on ${CONFIG.siteName}.`
-    : `Looking for ${role.name} jobs in ${ct.name}, ${st.name}? Browse open requisitions on ${CONFIG.siteName}.`
+  const hiringOrg = job.isConfidential
+    ? { '@type': 'Organization', name: 'Confidential' }
+    : {
+        '@type': 'Organization',
+        name: job.companyName,
+        ...(job.companyWebsite ? { sameAs: job.companyWebsite } : {}),
+        ...(job.companyLogoUrl ? { logo: job.companyLogoUrl } : {}),
+      }
 
-  const sameCityRoles = ROLES.filter((r) => r.slug !== role.slug && get(idx.cityRole, `${st.slug}/${ct.slug}/${r.slug}`).length)
-    .slice(0, 12)
-    .map((r) => ({ url: `${B}/${st.slug}/${ct.slug}/${r.slug}/`, text: `${r.name} jobs in ${ct.name}` }))
-
-  const sameRoleCities = st.cities.filter((c) => c.slug !== ct.slug && get(idx.cityRole, `${st.slug}/${c.slug}/${role.slug}`).length)
-    .slice(0, 12)
-    .map((c) => ({ url: `${B}/${st.slug}/${c.slug}/${role.slug}/`, text: `${role.name} jobs in ${c.name}` }))
-
-  const body = `${jobList(jobs)}${cta(`Search more ${role.name} jobs`)}
-${sameCityRoles.length ? `<h2>Other AEC jobs in ${esc(ct.name)}</h2>${chips(sameCityRoles)}` : ''}
-${sameRoleCities.length ? `<h2>${esc(role.name)} jobs in other cities of ${esc(st.name)}</h2>${chips(sameRoleCities)}` : ''}
-${chips([
-  { url: `${B}/role/${role.slug}/`, text: `${role.name} jobs in India` },
-  { url: `${B}/${st.slug}/${ct.slug}/`, text: `All jobs in ${ct.name}` },
-  { url: `${B}/${st.slug}/`, text: `Jobs in ${st.name}` },
-])}`
-
-  writePage(
-    url,
-    layout({
-      title,
-      desc,
-      url,
-      noindex: n === 0,
-      crumbs: [
-        { name: 'Home', url: `${B}/` },
-        { name: st.name, url: `${B}/${st.slug}/` },
-        { name: ct.name, url: `${B}/${st.slug}/${ct.slug}/` },
-        { name: `${role.name} Jobs`, url },
-      ],
-      h1: `${role.name} Jobs in ${ct.name}, ${st.name}`,
-      intro: `${
-        n
-          ? `There ${n === 1 ? 'is' : 'are'} <strong>${plural(n, 'open ' + role.name + ' position')}</strong> in ${esc(ct.name)} right now.`
-          : `No ${esc(role.name)} positions are open in ${esc(ct.name)} right now.`
-      } ${esc(CATEGORY_BLURB[role.cat])}`,
-      ...faqFor('cityRole', { st, ct, role, jobs }),
-      body,
-      extraLd: n ? [collectionLd(`${role.name} Jobs in ${ct.name}`, url, jobs)] : [],
-    }),
-    n > 0
-  )
-}
-
-function pageCity(st, ct) {
-  const jobs = get(idx.city, `${st.slug}/${ct.slug}`)
-  const n = jobs.length
-  if (skipEmpty(n)) return
-
-  const url = `${B}/${st.slug}/${ct.slug}/`
-  const roleChips = ROLES.map((r) => ({ r, c: get(idx.cityRole, `${st.slug}/${ct.slug}/${r.slug}`).length }))
-    .filter((x) => x.c)
-    .map((x) => ({ url: `${B}/${st.slug}/${ct.slug}/${x.r.slug}/`, text: `${x.r.name} (${x.c})` }))
-
-  writePage(
-    url,
-    layout({
-      title: n
-        ? `${plural(n, 'AEC Job')} in ${ct.name} - BIM, Civil, MEP | ${CONFIG.siteName}`
-        : `AEC Jobs in ${ct.name} | ${CONFIG.siteName}`,
-      desc: `${n ? plural(n, 'architecture, engineering and construction job') : 'AEC jobs'} in ${ct.name}, ${st.name}: BIM, civil, structural, MEP. Updated ${monthYear}.`,
-      url,
-      noindex: n === 0,
-      crumbs: [
-        { name: 'Home', url: `${B}/` },
-        { name: st.name, url: `${B}/${st.slug}/` },
-        { name: ct.name, url },
-      ],
-      h1: `AEC Jobs in ${ct.name}, ${st.name}`,
-      intro: `Browse <strong>${plural(n, 'open job')}</strong> in ${esc(ct.name)} across BIM, civil, structural, MEP, and architecture.`,
-      body: `<h2>Jobs by role</h2>${chips(roleChips)}<h2>Latest jobs</h2>${jobList(jobs)}${cta('Search all jobs')}`,
-      ...faqFor('city', { st, ct, jobs }),
-      extraLd: n ? [collectionLd(`AEC Jobs in ${ct.name}`, url, jobs)] : [],
-    }),
-    n > 0
-  )
-}
-
-function pageState(st) {
-  const jobs = get(idx.state, st.slug)
-  const n = jobs.length
-  if (skipEmpty(n)) return
-
-  const url = `${B}/${st.slug}/`
-  const cityChips = st.cities
-    .map((c) => ({ c, k: get(idx.city, `${st.slug}/${c.slug}`).length }))
-    .filter((x) => x.k || CONFIG.emptyPages !== 'skip')
-    .map((x) => ({ url: `${B}/${st.slug}/${x.c.slug}/`, text: `${x.c.name} (${x.k})` }))
-
-  const roleChips = ROLES.map((r) => ({ r, k: jobs.filter((j) => j.role.slug === r.slug).length }))
-    .filter((x) => x.k)
-    .map((x) => ({ url: `${B}/role/${x.r.slug}/`, text: `${x.r.name} (${x.k})` }))
-
-  writePage(
-    url,
-    layout({
-      title: n ? `${plural(n, 'AEC Job')} in ${st.name} | ${CONFIG.siteName}` : `AEC Jobs in ${st.name} | ${CONFIG.siteName}`,
-      desc: `Find ${n ? plural(n, 'job') : 'jobs'} in ${st.name}: BIM engineer, site engineer, MEP, structural, architect roles. Updated ${monthYear}.`,
-      url,
-      noindex: n === 0,
-      crumbs: [
-        { name: 'Home', url: `${B}/` },
-        { name: st.name, url },
-      ],
-      h1: `AEC Jobs in ${st.name}`,
-      intro: `<strong>${plural(n, 'open job')}</strong> across the top cities of ${esc(st.name)}.`,
-      body: `<h2>Cities in ${esc(st.name)}</h2>${chips(cityChips)}<h2>Roles hiring</h2>${chips(roleChips)}<h2>Latest jobs</h2>${jobList(jobs)}`,
-      ...faqFor('state', { st, jobs }),
-      extraLd: n ? [collectionLd(`AEC Jobs in ${st.name}`, url, jobs)] : [],
-    }),
-    n > 0
-  )
-}
-
-function pageRoleIndia(role) {
-  const jobs = get(idx.role, role.slug)
-  const n = jobs.length
-  if (skipEmpty(n)) return
-
-  const url = `${B}/role/${role.slug}/`
-  const cityChips = STATES.flatMap((s) =>
-    s.cities.map((c) => ({ s, c, k: get(idx.cityRole, `${s.slug}/${c.slug}/${role.slug}`).length }))
-  )
-    .filter((x) => x.k)
-    .sort((a, b) => b.k - a.k)
-    .slice(0, 40)
-    .map((x) => ({ url: `${B}/${x.s.slug}/${x.c.slug}/${role.slug}/`, text: `${role.name} jobs in ${x.c.name} (${x.k})` }))
-
-  writePage(
-    url,
-    layout({
-      title: n ? `${plural(n, role.name + ' Job')} in India | ${CONFIG.siteName}` : `${role.name} Jobs in India | ${CONFIG.siteName}`,
-      desc: `${n ? plural(n, role.name + ' opening') : role.name + ' jobs'} across India - Mumbai, Pune, Bengaluru, Delhi NCR, Hyderabad. Updated ${monthYear}.`,
-      url,
-      noindex: n === 0,
-      crumbs: [
-        { name: 'Home', url: `${B}/` },
-        { name: `${role.name} Jobs`, url },
-      ],
-      h1: `${role.name} Jobs in India`,
-      intro: `${esc(CATEGORY_BLURB[role.cat])} Browse <strong>${plural(n, 'current opening')}</strong>.`,
-      body: `<h2>${esc(role.name)} jobs by city</h2>${chips(cityChips)}<h2>Latest ${esc(role.name)} jobs</h2>${jobList(jobs)}`,
-      ...faqFor('role', { role, jobs }),
-      extraLd: n ? [collectionLd(`${role.name} Jobs in India`, url, jobs)] : [],
-    }),
-    n > 0
-  )
-}
-
-function pageHub(all) {
-  const url = `${B}/`
-  const stateChips = STATES.map((s) => ({ s, k: get(idx.state, s.slug).length }))
-    .filter((x) => x.k)
-    .map((x) => ({ url: `${B}/${x.s.slug}/`, text: `${x.s.name} (${x.k})` }))
-
-  const roleChips = ROLES.map((r) => ({ r, k: get(idx.role, r.slug).length }))
-    .filter((x) => x.k)
-    .map((x) => ({ url: `${B}/role/${x.r.slug}/`, text: `${x.r.name} (${x.k})` }))
-
-  writePage(
-    url,
-    layout({
-      title: `${all.length ? plural(all.length, 'AEC Job') : 'AEC Jobs'} in India - BIM, Civil, MEP | ${CONFIG.siteName}`,
-      desc: `India's premier BIM & AEC platform: ${all.length ? plural(all.length, 'job') : 'jobs'} for engineers, modelers, and architects. Updated ${monthYear}.`,
-      url,
-      noindex: false,
-      crumbs: [{ name: 'Home', url }],
-      h1: 'AEC Jobs in India',
-      intro: `Architecture, engineering and construction jobs across India. <strong>${plural(all.length, 'open job')}</strong> right now.`,
-      body: `<h2>Jobs by state</h2>${chips(stateChips)}<h2>Jobs by role</h2>${chips(roleChips)}<h2>Latest jobs</h2>${jobList(all)}${cta('Find your next AEC job')}`,
-      ...faqFor('hub', { jobs: all }),
-      extraLd: [websiteLd(), { '@context': 'https://schema.org', ...orgLd() }],
-    }),
-    true
-  )
-}
-
-function pageJob(j) {
   const posting = {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
-    title: j.title,
+    title: job.originalTitle,
     description:
-      j.desc
+      fullDesc
         .split(/\n+/)
         .filter(Boolean)
         .map((p) => `<p>${esc(p)}</p>`)
-        .join('') || `<p>${esc(j.title)} at ${esc(j.company)}</p>`,
-    identifier: { '@type': 'PropertyValue', name: j.company, value: j.id },
-    datePosted: j.datePosted,
-    validThrough: j.validThrough + 'T23:59',
-    employmentType: j.type,
-    hiringOrganization: { '@type': 'Organization', name: j.company },
-    jobLocation: {
+        .join('') || `<p>${esc(job.originalTitle)}</p>`,
+    identifier: { '@type': 'PropertyValue', name: 'Castallio One', value: job.id },
+    datePosted: job.datePosted,
+    ...(validThrough ? { validThrough: `${validThrough}T23:59:59+05:30` } : {}),
+    employmentType:
+      empTypes.length === 1 ? empTypes[0] : empTypes.length > 1 ? empTypes : 'FULL_TIME',
+    hiringOrganization: hiringOrg,
+    directApply: false,
+    url: `${baseUrl}${job.canonicalJobPath}`,
+  }
+
+  if (job.classification.workArrangement.isFullyRemote) {
+    posting.jobLocationType = 'TELECOMMUTE'
+    posting.applicantLocationRequirements = { '@type': 'Country', name: 'India' }
+  } else if (job.primaryCity && job.primaryState) {
+    posting.jobLocation = {
       '@type': 'Place',
       address: {
         '@type': 'PostalAddress',
-        addressLocality: j.city,
-        addressRegion: j.state,
+        addressLocality: job.primaryCity,
+        addressRegion: job.primaryState,
         addressCountry: 'IN',
       },
-    },
-    directApply: false,
-    industry: 'Architecture, Engineering and Construction',
-    url: CONFIG.baseUrl + j.url,
-  }
-
-  if (j.experienceMonths) {
-    posting.experienceRequirements = {
-      '@type': 'OccupationalExperienceRequirements',
-      monthsOfExperience: Number(j.experienceMonths),
-    }
-  }
-  if (j.skills) {
-    posting.skills = Array.isArray(j.skills) ? j.skills.join(', ') : String(j.skills)
-  }
-  if (j.remote) {
-    posting.jobLocationType = 'TELECOMMUTE'
-    posting.applicantLocationRequirements = { '@type': 'Country', name: 'IN' }
-  }
-  if (j.salaryMin) {
-    posting.baseSalary = {
-      '@type': 'MonetaryAmount',
-      currency: 'INR',
-      value: {
-        '@type': 'QuantitativeValue',
-        minValue: j.salaryMin,
-        ...(j.salaryMax ? { maxValue: j.salaryMax } : {}),
-        unitText: 'MONTH',
-      },
     }
   }
 
-  const roleUrl = `${B}/${j.stateSlug}/${j.citySlug}/${j.role.slug}/`
+  if (job.salary.includeInSchema && job.salary.schemaBaseSalary) {
+    posting.baseSalary = job.salary.schemaBaseSalary
+  }
+
+  return posting
+}
+
+/**
+ * Generates all static job directory & individual job pages plus sitemaps.
+ * Accepts custom `rawJobs` and `outDir` for isolated unit/acceptance tests!
+ */
+export function generatePages({
+  rawJobs = null,
+  jobsFile = path.join(__dirname, 'jobs.json'),
+  outDir = path.join(rootDir, 'public'),
+  distSeoDir = path.join(__dirname, 'dist-seo'),
+  baseUrl = DEFAULT_BASE_URL,
+  referenceNow = new Date(),
+  classifier,
+} = {}) {
+  let loadedJobs = rawJobs
+  if (!loadedJobs) {
+    if (!fs.existsSync(jobsFile)) {
+      console.warn(`⚠️ ${jobsFile} not found. Generating empty honest hub without fabricated sample jobs.`)
+      loadedJobs = []
+    } else {
+      loadedJobs = JSON.parse(fs.readFileSync(jobsFile, 'utf8'))
+    }
+  }
+
+  const { activeJobs, retainedClosedOrExpired, idx, overallCounts } = buildDirectoryIndexes(
+    loadedJobs,
+    { referenceNow, classifier }
+  )
+
+  const taxonomy = getTaxonomy()
+  const locationDataset = getLocationDataset()
+  const sitemapEntries = []
+  const generatedPages = new Map()
+
+  // Prune stale generated job directories before writing fresh output!
+  const publicJobsDir = path.join(outDir, 'jobs')
+  fs.rmSync(publicJobsDir, { recursive: true, force: true })
+  fs.mkdirSync(publicJobsDir, { recursive: true })
+
+  if (distSeoDir) {
+    fs.rmSync(distSeoDir, { recursive: true, force: true })
+    fs.mkdirSync(distSeoDir, { recursive: true })
+  }
+
+  function writePage(urlPath, html, indexable, lastmod) {
+    generatedPages.set(urlPath, { html, indexable, lastmod })
+
+    const pubDir = path.join(outDir, urlPath)
+    fs.mkdirSync(pubDir, { recursive: true })
+    fs.writeFileSync(path.join(pubDir, 'index.html'), html, 'utf8')
+
+    if (distSeoDir) {
+      const distDir = path.join(distSeoDir, urlPath)
+      fs.mkdirSync(distDir, { recursive: true })
+      fs.writeFileSync(path.join(distDir, 'index.html'), html, 'utf8')
+    }
+
+    if (indexable) {
+      sitemapEntries.push({ loc: `${baseUrl}${urlPath}`, lastmod: lastmod || referenceNow.toISOString().slice(0, 10) })
+    }
+  }
+
+  // 1. /jobs/ Hub Page
+  const hubLastMod = maxDate(activeJobs.map((j) => j.lastModified))
+  const disciplineChips = taxonomy.disciplines.map((d) => {
+    const count = (idx.discipline.get(d.slug) || []).length
+    return {
+      url: `/jobs/discipline/${d.slug}/`,
+      text: count > 0 ? `${d.shortName} (${count})` : d.shortName,
+    }
+  })
+  const stateChips = locationDataset.states
+    .map((s) => ({ s, c: (idx.state.get(s.slug) || []).length }))
+    .filter((x) => x.c > 0)
+    .map((x) => ({ url: `/jobs/${x.s.slug}/`, text: `${x.s.name} (${x.c})` }))
+  const roleChips = taxonomy.roles
+    .map((r) => ({ r, c: (idx.role.get(r.slug) || []).length }))
+    .filter((x) => x.c > 0)
+    .map((x) => ({ url: `/jobs/role/${x.r.slug}/`, text: `${x.r.name} (${x.c})` }))
 
   writePage(
-    j.url,
-    layout({
-      title: `${j.title} - ${j.company}, ${j.city} | ${CONFIG.siteName}`,
-      desc: `${j.title} job at ${j.company} in ${j.city}, ${j.state}.${j.salaryMin ? ' Salary ' + inr(j.salaryMin) + (j.salaryMax ? ' - ' + inr(j.salaryMax) : '+') + ' per month.' : ''} Apply on ${CONFIG.siteName}.`,
-      url: j.url,
+    '/jobs/',
+    renderLayout({
+      baseUrl,
+      title:
+        overallCounts.uniqueListings > 0
+          ? `${plural(overallCounts.uniqueListings, 'AEC Job')} in India | Castallio One`
+          : 'Architecture, Engineering & Construction Jobs in India | Castallio One',
+      desc:
+        overallCounts.uniqueListings > 0
+          ? `Browse ${plural(overallCounts.uniqueListings, 'active AEC listing')} across Civil, Architecture, Interior Design, Mechanical, Electrical, MEP, Project Management, and BIM on Castallio One.`
+          : 'Browse active Architecture, Engineering & Construction job opportunities across India on Castallio One.',
+      urlPath: '/jobs/',
       noindex: false,
       crumbs: [
-        { name: 'Home', url: `${B}/` },
-        { name: j.state, url: `${B}/${j.stateSlug}/` },
-        { name: j.city, url: `${B}/${j.stateSlug}/${j.citySlug}/` },
-        { name: j.title, url: j.url },
+        { name: 'Home', url: '/' },
+        { name: 'Jobs', url: '/jobs/' },
       ],
-      h1: j.title,
-      intro: `<strong>${esc(j.company)}</strong> · ${esc(j.city)}, ${esc(j.state)}${esc(salaryText(j))} · Posted ${j.datePosted}`,
-      body: `<h2>Job description</h2>${j.desc
-        .split(/\n+/)
-        .filter(Boolean)
-        .map((p) => `<p>${esc(p)}</p>`)
-        .join('')}
-<p><a class="btn" href="${esc(j.applyUrl)}" rel="nofollow">Apply now on Castallio One</a></p>
-${chips([
-  { url: roleUrl, text: `More ${j.role.name} jobs in ${j.city}` },
-  { url: `${B}/role/${j.role.slug}/`, text: `${j.role.name} jobs in India` },
-])}`,
-      ...jobFaq(j),
-      extraLd: [posting],
+      h1: 'Architecture, Engineering & Construction Jobs in India',
+      introHtml:
+        overallCounts.uniqueListings > 0
+          ? `Currently listing <strong>${plural(overallCounts.uniqueListings, 'active job')}</strong> (${plural(overallCounts.totalPositions, 'total opening')}) on Castallio One across India.`
+          : 'There are currently no active listings on Castallio One. Explore our discipline directories or career guides while employers publish new vacancies.',
+      bodyHtml: `
+        <h2>Browse by AEC Discipline</h2>
+        ${renderChips(disciplineChips)}
+        ${stateChips.length ? `<h2>Active Locations</h2>${renderChips(stateChips)}` : ''}
+        ${roleChips.length ? `<h2>Active Roles</h2>${renderChips(roleChips)}` : ''}
+        <h2>Latest Active Listings</h2>
+        ${
+          activeJobs.length
+            ? `<ul class="jobs">${activeJobs.slice(0, 30).map(renderJobCard).join('')}</ul>`
+            : '<p>No active listings are published right now. <a href="/hire/">Employers can post a role here</a> or explore <a href="/blog">AEC career guides</a>.</p>'
+        }
+        <p><a class="btn" href="/find-jobs">Search &amp; Filter Listings</a></p>
+      `,
+      extraLd: activeJobs.length
+        ? [buildCollectionLd(baseUrl, 'AEC Jobs in India', '/jobs/', activeJobs)]
+        : [],
+      lastModified: hubLastMod,
     }),
     true,
-    j.datePosted
+    hubLastMod
   )
-}
 
-/* ===================== 10. SITEMAPS + ROBOTS ===================== */
-function writeSitemaps() {
-  const CHUNK = 45000
-  const files = []
+  // 2. /jobs/discipline/{discipline}/
+  for (const disc of taxonomy.disciplines) {
+    const discJobs = idx.discipline.get(disc.slug) || []
+    const counts = computeInventoryCounts(discJobs)
+    const lastMod = maxDate(discJobs.map((j) => j.lastModified))
+    const urlPath = `/jobs/discipline/${disc.slug}/`
+    const isIndexable = counts.uniqueListings > 0
 
-  for (let i = 0; i < SITEMAP.length; i += CHUNK) {
-    const name = `sitemap-${files.length + 1}.xml`
-    files.push(name)
-    const xml =
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-      SITEMAP.slice(i, i + CHUNK)
-        .map((u) => `  <url><loc>${esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod></url>`)
-        .join('\n') +
-      '\n</urlset>\n'
+    const discRoleChips = taxonomy.roles
+      .filter((r) => r.primaryDiscipline === disc.slug || (r.secondaryDisciplines || []).includes(disc.slug))
+      .map((r) => ({ r, c: (idx.role.get(r.slug) || []).length }))
+      .filter((x) => x.c > 0)
+      .map((x) => ({ url: `/jobs/role/${x.r.slug}/`, text: `${x.r.name} (${x.c})` }))
 
-    fs.writeFileSync(path.join(CONFIG.distSeoDir, name), xml)
-    fs.writeFileSync(path.join(CONFIG.outDir, name), xml)
+    writePage(
+      urlPath,
+      renderLayout({
+        baseUrl,
+        title:
+          counts.uniqueListings > 0
+            ? `${plural(counts.uniqueListings, `${disc.shortName} Job`)} in India | Castallio One`
+            : `${disc.name} Jobs | Castallio One`,
+        desc:
+          counts.uniqueListings > 0
+            ? `Explore ${plural(counts.uniqueListings, `active ${disc.shortName} listing`)} on Castallio One.`
+            : `${disc.description} View active openings on Castallio One.`,
+        urlPath,
+        noindex: !isIndexable,
+        crumbs: [
+          { name: 'Home', url: '/' },
+          { name: 'Jobs', url: '/jobs/' },
+          { name: disc.shortName, url: urlPath },
+        ],
+        h1: `${disc.name} Jobs`,
+        introHtml:
+          counts.uniqueListings > 0
+            ? `${esc(disc.description)} Currently <strong>${plural(counts.uniqueListings, 'active listing')}</strong> (${plural(counts.totalPositions, 'opening')}) on Castallio One.`
+            : `${esc(disc.description)} There are currently no active listings in this discipline on Castallio One.`,
+        bodyHtml: `
+          ${discRoleChips.length ? `<h2>Active ${esc(disc.shortName)} Roles</h2>${renderChips(discRoleChips)}` : ''}
+          ${renderSalarySummary(discJobs, disc.shortName)}
+          ${
+            discJobs.length
+              ? `<h2>Current Openings</h2><ul class="jobs">${discJobs.slice(0, 30).map(renderJobCard).join('')}</ul>`
+              : `<p>Explore other active AEC disciplines or browse <a href="/blog">practical career guides</a>.</p>`
+          }
+          <p><a class="btn" href="/hire/">Hiring ${esc(disc.shortName)} Talent?</a></p>
+        `,
+        extraLd: discJobs.length
+          ? [buildCollectionLd(baseUrl, `${disc.name} Jobs`, urlPath, discJobs)]
+          : [],
+        lastModified: lastMod,
+      }),
+      isIndexable,
+      lastMod
+    )
   }
 
-  const index =
-    `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    files.map((f) => `  <sitemap><loc>${CONFIG.baseUrl}/${f}</loc><lastmod>${todayISO}</lastmod></sitemap>`).join('\n') +
-    '\n</sitemapindex>\n'
+  // 3. /jobs/role/{role}/ (only generate when active inventory exists)
+  for (const role of taxonomy.roles) {
+    const roleJobs = idx.role.get(role.slug) || []
+    if (roleJobs.length === 0) continue
+    const counts = computeInventoryCounts(roleJobs)
+    const lastMod = maxDate(roleJobs.map((j) => j.lastModified))
+    const urlPath = `/jobs/role/${role.slug}/`
 
-  fs.writeFileSync(path.join(CONFIG.distSeoDir, 'sitemap-index.xml'), index)
-  fs.writeFileSync(path.join(CONFIG.outDir, 'sitemap-index.xml'), index)
+    const cityChips = []
+    for (const state of locationDataset.states) {
+      for (const city of state.cities) {
+        const list = idx.cityRole.get(`${state.slug}/${city.slug}/${role.slug}`) || []
+        if (list.length > 0) {
+          cityChips.push({
+            url: `/jobs/${state.slug}/${city.slug}/${role.slug}/`,
+            text: `${role.name} jobs in ${city.name} (${list.length})`,
+          })
+        }
+      }
+    }
 
-  const bots = [
-    'Googlebot',
-    'Bingbot',
-    'GPTBot',
-    'OAI-SearchBot',
-    'ChatGPT-User',
-    'ClaudeBot',
-    'Claude-SearchBot',
-    'Claude-User',
-    'PerplexityBot',
-    'Perplexity-User',
-    'Google-Extended',
-    'Applebot-Extended',
-  ]
+    writePage(
+      urlPath,
+      renderLayout({
+        baseUrl,
+        title: `${plural(counts.uniqueListings, `${role.name} Job`)} in India | Castallio One`,
+        desc: `Browse ${plural(counts.uniqueListings, `active ${role.name} listing`)} across India on Castallio One.`,
+        urlPath,
+        noindex: false,
+        crumbs: [
+          { name: 'Home', url: '/' },
+          { name: 'Jobs', url: '/jobs/' },
+          { name: `${role.name} Jobs`, url: urlPath },
+        ],
+        h1: `${role.name} Jobs in India`,
+        introHtml: `Currently showing <strong>${plural(counts.uniqueListings, `active ${role.name} listing`)}</strong> (${plural(counts.totalPositions, 'opening')}) on Castallio One.`,
+        bodyHtml: `
+          ${cityChips.length ? `<h2>${esc(role.name)} Jobs by City</h2>${renderChips(cityChips)}` : ''}
+          ${renderSalarySummary(roleJobs, role.name)}
+          <h2>Active Listings</h2>
+          <ul class="jobs">${roleJobs.slice(0, 30).map(renderJobCard).join('')}</ul>
+          <p><a class="btn" href="/hire/${esc(role.slug)}/">Hire ${esc(role.name)}s</a></p>
+        `,
+        extraLd: [buildCollectionLd(baseUrl, `${role.name} Jobs in India`, urlPath, roleJobs)],
+        lastModified: lastMod,
+      }),
+      true,
+      lastMod
+    )
+  }
 
-  const robotsSnippet =
-    `# GEO & SEO: Explicitly allow search and AI answer engines\n` +
-    bots.map((b) => `User-agent: ${b}\nAllow: /\n`).join('\n') +
-    `\nUser-agent: *\nAllow: /\n\nSitemap: ${CONFIG.baseUrl}/sitemap-index.xml\n`
+  // 4. /jobs/{state}/, /jobs/{state}/{city}/, /jobs/{state}/{city}/{role}/ (only active verified combinations)
+  for (const state of locationDataset.states) {
+    const stateJobs = idx.state.get(state.slug) || []
+    if (stateJobs.length === 0) continue
 
-  fs.writeFileSync(path.join(CONFIG.distSeoDir, 'robots-snippet.txt'), robotsSnippet)
-}
+    const stateCounts = computeInventoryCounts(stateJobs)
+    const stateLastMod = maxDate(stateJobs.map((j) => j.lastModified))
+    const stateUrl = `/jobs/${state.slug}/`
 
-function writeLlms(total) {
-  const base = CONFIG.baseUrl
-  const L = []
-  L.push(
-    `# ${CONFIG.siteName}`,
-    '',
-    `> ${CONFIG.siteName} is an AEC (architecture, engineering and construction) network and hiring platform in India. It lists jobs in BIM, civil, structural, MEP, mechanical, electrical, architecture and construction management across Indian states and cities.`,
-    ''
-  )
-  L.push(
-    '## Facts',
-    `- Open jobs listed: ${total}`,
-    `- Last updated: ${todayISO}`,
-    `- Coverage: ${STATES.length} states and union territories, up to 10 cities each`,
-    `- Website: ${base}`,
-    ''
-  )
-  L.push('## Jobs by state')
-  STATES.forEach((s) => {
-    const k = get(idx.state, s.slug).length
-    if (k) L.push(`- [${s.name}](${base}${B}/${s.slug}/): ${plural(k, 'job')}`)
-  })
-  L.push('', '## Jobs by role')
-  ROLES.forEach((r) => {
-    const k = get(idx.role, r.slug).length
-    if (k) L.push(`- [${r.name} jobs in India](${base}${B}/role/${r.slug}/): ${plural(k, 'job')}`)
-  })
-  L.push('', '## Sitemaps', `- [Sitemap Index](${base}/sitemap-index.xml)`, '')
+    const activeCitiesInState = state.cities
+      .map((c) => ({ c, jobs: idx.city.get(`${state.slug}/${c.slug}`) || [] }))
+      .filter((x) => x.jobs.length > 0)
 
-  const content = L.join('\n')
-  fs.writeFileSync(path.join(CONFIG.distSeoDir, 'llms.txt'), content)
-  fs.writeFileSync(path.join(CONFIG.outDir, 'llms.txt'), content)
-}
+    writePage(
+      stateUrl,
+      renderLayout({
+        baseUrl,
+        title: `${plural(stateCounts.uniqueListings, 'AEC Job')} in ${state.name} | Castallio One`,
+        desc: `Explore ${plural(stateCounts.uniqueListings, 'active AEC listing')} in ${state.name} on Castallio One.`,
+        urlPath: stateUrl,
+        noindex: false,
+        crumbs: [
+          { name: 'Home', url: '/' },
+          { name: 'Jobs', url: '/jobs/' },
+          { name: state.name, url: stateUrl },
+        ],
+        h1: `AEC Jobs in ${state.name}`,
+        introHtml: `Currently listing <strong>${plural(stateCounts.uniqueListings, 'active AEC job')}</strong> (${plural(stateCounts.totalPositions, 'opening')}) in ${esc(state.name)} on Castallio One.`,
+        bodyHtml: `
+          <h2>Cities in ${esc(state.name)}</h2>
+          ${renderChips(
+            activeCitiesInState.map((x) => ({
+              url: `/jobs/${state.slug}/${x.c.slug}/`,
+              text: `${x.c.name} (${x.jobs.length})`,
+            }))
+          )}
+          <h2>Active Listings in ${esc(state.name)}</h2>
+          <ul class="jobs">${stateJobs.slice(0, 30).map(renderJobCard).join('')}</ul>
+        `,
+        extraLd: [buildCollectionLd(baseUrl, `AEC Jobs in ${state.name}`, stateUrl, stateJobs)],
+        lastModified: stateLastMod,
+      }),
+      true,
+      stateLastMod
+    )
 
-/* ===================== 11. MAIN ===================== */
-export function generatePages() {
-  console.log('🚀 Starting SEO/AEO/GEO Page Generation...')
-  const rawJobs = loadJobs()
-  const jobs = rawJobs
-    .map(normalise)
-    .filter(Boolean)
-    .sort((a, b) => (a.datePosted < b.datePosted ? 1 : -1))
+    for (const { c: city, jobs: cityJobs } of activeCitiesInState) {
+      const cityCounts = computeInventoryCounts(cityJobs)
+      const cityLastMod = maxDate(cityJobs.map((j) => j.lastModified))
+      const cityUrl = `/jobs/${state.slug}/${city.slug}/`
 
-  jobs.forEach((j) => {
-    add(idx.state, j.stateSlug, j)
-    add(idx.city, `${j.stateSlug}/${j.citySlug}`, j)
-    add(idx.cityRole, `${j.stateSlug}/${j.citySlug}/${j.role.slug}`, j)
-    add(idx.role, j.role.slug, j)
-  })
+      const activeRolesInCity = taxonomy.roles
+        .map((r) => ({ r, jobs: idx.cityRole.get(`${state.slug}/${city.slug}/${r.slug}`) || [] }))
+        .filter((x) => x.jobs.length > 0)
 
-  console.log(`📊 Processing ${jobs.length} valid, unexpired jobs...`)
+      writePage(
+        cityUrl,
+        renderLayout({
+          baseUrl,
+          title: `${plural(cityCounts.uniqueListings, 'AEC Job')} in ${city.name} | Castallio One`,
+          desc: `Browse ${plural(cityCounts.uniqueListings, 'active architecture, engineering and construction listing')} in ${city.name}, ${state.name} on Castallio One.`,
+          urlPath: cityUrl,
+          noindex: false,
+          crumbs: [
+            { name: 'Home', url: '/' },
+            { name: 'Jobs', url: '/jobs/' },
+            { name: state.name, url: stateUrl },
+            { name: city.name, url: cityUrl },
+          ],
+          h1: `AEC Jobs in ${city.name}`,
+          introHtml: `Currently listing <strong>${plural(cityCounts.uniqueListings, 'active AEC job')}</strong> (${plural(cityCounts.totalPositions, 'opening')}) in ${esc(city.name)}, ${esc(state.name)} on Castallio One.`,
+          bodyHtml: `
+            <h2>Roles Hiring in ${esc(city.name)}</h2>
+            ${renderChips(
+              activeRolesInCity.map((x) => ({
+                url: `/jobs/${state.slug}/${city.slug}/${x.r.slug}/`,
+                text: `${x.r.name} (${x.jobs.length})`,
+              }))
+            )}
+            ${renderSalarySummary(cityJobs, `AEC roles in ${city.name}`)}
+            <h2>Active Listings</h2>
+            <ul class="jobs">${cityJobs.slice(0, 30).map(renderJobCard).join('')}</ul>
+          `,
+          extraLd: [buildCollectionLd(baseUrl, `AEC Jobs in ${city.name}`, cityUrl, cityJobs)],
+          lastModified: cityLastMod,
+        }),
+        true,
+        cityLastMod
+      )
 
-  fs.rmSync(CONFIG.distSeoDir, { recursive: true, force: true })
-  fs.mkdirSync(CONFIG.distSeoDir, { recursive: true })
+      for (const { r: role, jobs: crJobs } of activeRolesInCity) {
+        const crCounts = computeInventoryCounts(crJobs)
+        const crLastMod = maxDate(crJobs.map((j) => j.lastModified))
+        const crUrl = `/jobs/${state.slug}/${city.slug}/${role.slug}/`
+        const jobNoun = crCounts.uniqueListings === 1 ? 'Job' : 'Jobs'
 
-  pageHub(jobs)
-  ROLES.forEach(pageRoleIndia)
-  STATES.forEach((st) => {
-    pageState(st)
-    st.cities.forEach((ct) => {
-      pageCity(st, ct)
-      ROLES.forEach((role) => pageCityRole(st, ct, role))
-    })
-  })
-  jobs.forEach(pageJob)
-  writeSitemaps()
-  writeLlms(jobs.length)
+        const relatedRolesInCity = activeRolesInCity
+          .filter((x) => x.r.slug !== role.slug)
+          .slice(0, 10)
+          .map((x) => ({
+            url: `/jobs/${state.slug}/${city.slug}/${x.r.slug}/`,
+            text: `${x.r.name} jobs in ${city.name}`,
+          }))
 
-  console.log(`\n🎉 Success! ${SITEMAP.length} indexable pages written to public/jobs and dist-seo/`)
-  console.log(`📄 Sitemaps & llms.txt generated at public/sitemap-index.xml and public/llms.txt`)
+        writePage(
+          crUrl,
+          renderLayout({
+            baseUrl,
+            title: `${crCounts.uniqueListings} ${role.name} ${jobNoun} in ${city.name} | Castallio One`,
+            desc: `Explore ${plural(crCounts.uniqueListings, `active ${role.name} listing`)} in ${city.name}, ${state.name} currently open on Castallio One.`,
+            urlPath: crUrl,
+            noindex: false,
+            crumbs: [
+              { name: 'Home', url: '/' },
+              { name: 'Jobs', url: '/jobs/' },
+              { name: state.name, url: stateUrl },
+              { name: city.name, url: cityUrl },
+              { name: `${role.name} Jobs`, url: crUrl },
+            ],
+            h1: `${role.name} Jobs in ${city.name}`,
+            introHtml: `Showing <strong>${plural(crCounts.uniqueListings, `active ${role.name} listing`)}</strong> (${plural(crCounts.totalPositions, 'opening')}) in ${esc(city.name)}, ${esc(state.name)} currently published on Castallio One.`,
+            bodyHtml: `
+              ${renderSalarySummary(crJobs, `${role.name} in ${city.name}`)}
+              <ul class="jobs">${crJobs.slice(0, 30).map(renderJobCard).join('')}</ul>
+              ${relatedRolesInCity.length ? `<h2>Other Active Roles in ${esc(city.name)}</h2>${renderChips(relatedRolesInCity)}` : ''}
+              <h2>Related Directories</h2>
+              ${renderChips([
+                { url: `/jobs/role/${role.slug}/`, text: `${role.name} jobs in India` },
+                { url: cityUrl, text: `All AEC jobs in ${city.name}` },
+                { url: stateUrl, text: `AEC jobs in ${state.name}` },
+                { url: `/hire/${role.slug}/`, text: `Hire ${role.name}s` },
+                { url: '/blog', text: 'AEC Career & Interview Guides' },
+              ])}
+            `,
+            extraLd: [buildCollectionLd(baseUrl, `${role.name} Jobs in ${city.name}`, crUrl, crJobs)],
+            lastModified: crLastMod,
+          }),
+          true,
+          crLastMod
+        )
+      }
+    }
+  }
+
+  // 5. Individual Active Job Pages (WITH JobPosting JSON-LD)
+  for (const job of activeJobs) {
+    const locLabel =
+      job.primaryCity && job.primaryState
+        ? `${job.primaryCity}, ${job.primaryState}`
+        : job.locations.primary.isRemote
+        ? 'Remote (India)'
+        : job.locations.primary.rawInput
+
+    const crumbs = [
+      { name: 'Home', url: '/' },
+      { name: 'Jobs', url: '/jobs/' },
+    ]
+    if (job.primaryState && job.primaryStateSlug) {
+      crumbs.push({ name: job.primaryState, url: `/jobs/${job.primaryStateSlug}/` })
+    }
+    if (job.primaryCity && job.primaryStateSlug && job.primaryCitySlug) {
+      crumbs.push({
+        name: job.primaryCity,
+        url: `/jobs/${job.primaryStateSlug}/${job.primaryCitySlug}/`,
+      })
+    }
+    crumbs.push({ name: job.originalTitle, url: job.canonicalJobPath })
+
+    const descParagraphs = [
+      job.description,
+      job.responsibilities ? `Key Responsibilities:\n${job.responsibilities}` : '',
+      job.technicalRequirements ? `Requirements:\n${job.technicalRequirements}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+      .split(/\n+/)
+      .filter(Boolean)
+      .map((p) => `<p>${esc(p)}</p>`)
+      .join('')
+
+    const relatedLinks = []
+    if (job.classification.primaryRole && job.primaryStateSlug && job.primaryCitySlug) {
+      relatedLinks.push({
+        url: `/jobs/${job.primaryStateSlug}/${job.primaryCitySlug}/${job.classification.primaryRole.slug}/`,
+        text: `More ${job.classification.primaryRole.name} jobs in ${job.primaryCity}`,
+      })
+    }
+    if (job.classification.primaryRole) {
+      relatedLinks.push({
+        url: `/jobs/role/${job.classification.primaryRole.slug}/`,
+        text: `${job.classification.primaryRole.name} jobs in India`,
+      })
+    }
+    if (job.classification.primaryDiscipline) {
+      relatedLinks.push({
+        url: `/jobs/discipline/${job.classification.primaryDiscipline.slug}/`,
+        text: `${job.classification.primaryDiscipline.shortName} jobs`,
+      })
+    }
+
+    writePage(
+      job.canonicalJobPath,
+      renderLayout({
+        baseUrl,
+        title: `${job.originalTitle} — ${job.companyName}${job.primaryCity ? `, ${job.primaryCity}` : ''} | Castallio One`,
+        desc: `${job.originalTitle} at ${job.companyName} in ${locLabel}.${job.salary.publicDisplay ? ` Compensation: ${job.salary.publicDisplay}.` : ''} Read full requirements and apply on Castallio One.`,
+        urlPath: job.canonicalJobPath,
+        noindex: false,
+        crumbs,
+        h1: job.originalTitle,
+        introHtml: `<strong>${esc(job.companyName)}</strong> · ${esc(locLabel)} · ${esc(job.classification.workArrangement.label)}${job.salary.publicDisplay ? ` · ${esc(job.salary.publicDisplay)}` : ''}${job.datePosted ? ` · Posted ${esc(job.datePosted)}` : ''}`,
+        bodyHtml: `
+          <h2>Job Description</h2>
+          ${descParagraphs}
+          <p><a class="btn" href="/jobs/${esc(job.id)}">Continue to Apply on Castallio One</a></p>
+          ${relatedLinks.length ? `<h2>Related Directories</h2>${renderChips(relatedLinks)}` : ''}
+        `,
+        extraLd: [buildJobPostingLd(baseUrl, job)],
+        lastModified: job.lastModified,
+      }),
+      true,
+      job.lastModified
+    )
+  }
+
+  // 6. Retained Closed / Expired Job Archive Pages (NO JobPosting markup, NOINDEX, NOT in sitemap!)
+  for (const job of retainedClosedOrExpired) {
+    writePage(
+      job.canonicalJobPath,
+      renderLayout({
+        baseUrl,
+        title: `${job.originalTitle} (Closed) | Castallio One`,
+        desc: `This ${job.originalTitle} listing on Castallio One is no longer accepting applications.`,
+        urlPath: job.canonicalJobPath,
+        noindex: true,
+        crumbs: [
+          { name: 'Home', url: '/' },
+          { name: 'Jobs', url: '/jobs/' },
+          { name: `${job.originalTitle} (Closed)`, url: job.canonicalJobPath },
+        ],
+        h1: job.originalTitle,
+        introHtml: `<strong>${esc(job.companyName)}</strong>`,
+        bodyHtml: `
+          <div class="notice-closed">This vacancy is ${job.authenticity.isClosed ? 'closed' : 'expired'} and is no longer accepting applications.</div>
+          <p><a class="btn" href="/jobs/">Browse Active AEC Openings</a></p>
+        `,
+        extraLd: [],
+        lastModified: job.lastModified,
+      }),
+      false,
+      job.lastModified
+    )
+  }
+
+  // 7. Write job sitemap (`sitemap-1.xml`) & sitemap index (`sitemap-index.xml`)
+  const sitemapXml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    `  <url><loc>${esc(baseUrl)}/</loc><lastmod>${referenceNow.toISOString().slice(0, 10)}</lastmod></url>\n` +
+    `  <url><loc>${esc(baseUrl)}/hire/</loc><lastmod>${referenceNow.toISOString().slice(0, 10)}</lastmod></url>\n` +
+    sitemapEntries
+      .map((u) => `  <url><loc>${esc(u.loc)}</loc><lastmod>${esc(u.lastmod)}</lastmod></url>`)
+      .join('\n') +
+    '\n</urlset>\n'
+
+  fs.writeFileSync(path.join(outDir, 'sitemap-1.xml'), sitemapXml, 'utf8')
+  if (distSeoDir) {
+    fs.writeFileSync(path.join(distSeoDir, 'sitemap-1.xml'), sitemapXml, 'utf8')
+  }
+
+  const sitemapIndexXml = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>${esc(baseUrl)}/sitemap-1.xml</loc>
+    <lastmod>${hubLastMod || referenceNow.toISOString().slice(0, 10)}</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>${esc(baseUrl)}/sitemap-blogs.xml</loc>
+    <lastmod>${referenceNow.toISOString().slice(0, 10)}</lastmod>
+  </sitemap>
+</sitemapindex>
+`
+  fs.writeFileSync(path.join(outDir, 'sitemap-index.xml'), sitemapIndexXml, 'utf8')
+  if (distSeoDir) {
+    fs.writeFileSync(path.join(distSeoDir, 'sitemap-index.xml'), sitemapIndexXml, 'utf8')
+  }
+
+  return {
+    activeCount: activeJobs.length,
+    uniqueListings: overallCounts.uniqueListings,
+    totalPositions: overallCounts.totalPositions,
+    closedArchivedCount: retainedClosedOrExpired.length,
+    sitemapCount: sitemapEntries.length,
+    generatedPages,
+    idx,
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  generatePages()
+  const result = generatePages()
+  console.log(
+    `✅ Generated ${result.generatedPages.size} static job pages (${result.uniqueListings} active listings, ${result.closedArchivedCount} closed archive pages, ${result.sitemapCount} sitemap URLs).`
+  )
 }

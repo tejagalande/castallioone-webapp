@@ -16,6 +16,7 @@ import { useTalentDashboard, type RecommendedJob } from './useTalentDashboard'
 import { useToast } from '../hooks/useToast'
 import { ToastContainer } from '../components/Toast'
 import RecommendationJobs from './RecommendationJobs'
+import { trackAnalyticsEvent } from '../lib/analytics'
 
 type MenuItem =
   | 'dashboard'
@@ -215,8 +216,18 @@ export const TalentDashboard: FC<TalentDashboardProps> = ({ onLogout }) => {
   const [gatekeeperJob, setGatekeeperJob] = useState<RecommendedJob | null>(null)
 
   const handleApply = async (job: RecommendedJob) => {
+    trackAnalyticsEvent(
+      'apply_start',
+      { job_id: job.id, discipline: job.category || 'aec', source: 'talent_portal' },
+      `apply_start:${job.id}`
+    )
     const success = await applyForJob(job)
     if (success) {
+      trackAnalyticsEvent(
+        'apply_complete',
+        { job_id: job.id, discipline: job.category || 'aec' },
+        `apply_complete:${job.id}`
+      )
       showSuccess(`Application submitted to ${job.company}! Recruiter will review your credentials.`, 'Application Sent')
     } else if (!profile.hasResume) {
       setGatekeeperJob(job)

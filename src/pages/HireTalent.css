@@ -1,0 +1,258 @@
+/* Mobile-first Employer Hiring Page styles */
+.ht-page {
+  --ht-primary: #00418f;
+  --ht-ink: #0f172a;
+  --ht-muted: #475569;
+  --ht-border: #e2e8f0;
+  min-height: 100vh;
+  background: #f8fafc;
+  color: var(--ht-ink);
+  font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.ht-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.ht-header {
+  background: #ffffff;
+  border-bottom: 1px solid var(--ht-border);
+}
+
+.ht-header-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ht-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--ht-primary);
+  text-decoration: none;
+}
+
+.ht-brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.ht-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ht-nav a {
+  color: var(--ht-ink);
+  text-decoration: none;
+}
+
+.ht-btn-sm {
+  background: var(--ht-primary);
+  color: #ffffff !important;
+  padding: 7px 14px;
+  border-radius: 7px;
+}
+
+.ht-main {
+  padding-top: 32px;
+  padding-bottom: 56px;
+}
+
+.ht-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+}
+
+.ht-eyebrow {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ht-primary);
+  margin-bottom: 10px;
+}
+
+.ht-intro h1 {
+  font-family: 'Hanken Grotesk', 'Manrope', sans-serif;
+  font-size: 30px;
+  line-height: 1.2;
+  margin-bottom: 14px;
+}
+
+.ht-lead {
+  color: var(--ht-muted);
+  font-size: 15.5px;
+  margin-bottom: 20px;
+}
+
+.ht-points {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14.5px;
+  color: #334155;
+  margin-bottom: 24px;
+}
+
+.ht-alt-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ht-text-link {
+  color: var(--ht-primary);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.ht-card {
+  background: #ffffff;
+  border: 1px solid var(--ht-border);
+  border-radius: 14px;
+  padding: 24px;
+}
+
+.ht-card h2 {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+
+.ht-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ht-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ht-field label,
+.ht-fieldset legend {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.ht-field input,
+.ht-field select,
+.ht-field textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--ht-border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.ht-fieldset {
+  border: none;
+  padding: 0;
+}
+
+.ht-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ht-chip-btn {
+  padding: 6px 11px;
+  border: 1px solid var(--ht-border);
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ht-chip-btn.active {
+  background: #e8f0fb;
+  border-color: var(--ht-primary);
+  color: var(--ht-primary);
+}
+
+.ht-btn-primary,
+.ht-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.ht-btn-primary {
+  background: var(--ht-primary);
+  color: #ffffff;
+}
+
+.ht-btn-secondary {
+  background: #e8f0fb;
+  color: var(--ht-primary);
+  border-color: #c9dbf3;
+}
+
+.ht-success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.ht-success h3 {
+  color: #166534;
+  margin-bottom: 8px;
+}
+
+.ht-success p {
+  font-size: 14px;
+  color: #14532d;
+  margin-bottom: 14px;
+}
+
+.ht-error {
+  color: #b91c1c;
+  font-size: 13.5px;
+}
+
+@media (min-width: 900px) {
+  .ht-container {
+    padding: 0 24px;
+  }
+
+  .ht-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .ht-intro h1 {
+    font-size: 38px;
+  }
+}

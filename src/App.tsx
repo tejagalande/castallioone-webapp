@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import type { FC } from 'react'
+import { Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom'
 import SignIn from './pages/SignIn'
 import SignUp from './pages/SignUp'
 import { ResetPassword } from './pages/ResetPassword'
@@ -13,23 +14,51 @@ import AppPrivacyPolicy from './pages/AppPrivacyPolicy'
 import { JobAppFallback } from './pages/JobAppFallback'
 import { BlogList, BlogPostPage } from './pages/Blog'
 import { WalkInDriveAppFallback } from './pages/WalkInDriveAppFallback'
+import { PublicHome } from './pages/PublicHome'
+import { PublicJobDirectory } from './pages/PublicJobDirectory'
+import { HireTalent } from './pages/HireTalent'
+import { AdminOperations } from './pages/AdminOperations'
+import { NotFound } from './pages/NotFound'
 import { ToastContainer } from './components/Toast'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { RootRedirect } from './components/RootRedirect'
 import { useAuth } from './hooks/useAuth'
 import { useToast } from './hooks/useToast'
 import { checkUserProfile } from './lib/companyService'
 import { checkTalentProfile } from './lib/talentService'
 import { setUserRole, clearUserRole } from './lib/roleService'
+import { sanitizeReturnToPath } from './lib/analytics'
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Disambiguates /jobs/:state (state directory) vs /jobs/:jobId (UUID job detail). */
+const JobsSingleSegmentRouter: FC = () => {
+  const { state } = useParams<{ state?: string }>()
+  if (state && UUID_REGEX.test(state)) {
+    return <JobAppFallback />
+  }
+  return <PublicJobDirectory />
+}
+
+/** Single-hop canonical redirect for legacy /resources/:slug links to /blog/:slug. */
+const ResourcesPostRedirect: FC = () => {
+  const { slug } = useParams<{ slug?: string }>()
+  return <Navigate to={slug ? `/blog/${slug}` : '/blog'} replace />
+}
 
 function App() {
   const { user, loading, signOut } = useAuth()
   const { toasts, dismissToast, addToast, showSuccess, showInfo } = useToast()
   const navigate = useNavigate()
 
+  const consumeSafeReturnTo = (): string | null => {
+    const raw = sessionStorage.getItem('castallio_return_to')
+    const safe = sanitizeReturnToPath(raw)
+    if (raw) sessionStorage.removeItem('castallio_return_to')
+    return safe
+  }
+
   const handleSignInSuccess = async (type: 'talent' | 'employers') => {
     setUserRole(type)
-    const returnTo = sessionStorage.getItem('castallio_return_to')
 
     if (type === 'employers') {
       if (user) {
@@ -41,12 +70,8 @@ function App() {
         }
       }
       showSuccess('Signed in successfully!', 'Welcome Back')
-      if (returnTo) {
-        sessionStorage.removeItem('castallio_return_to')
-        navigate(returnTo, { replace: true })
-      } else {
-        navigate('/employer/dashboard', { replace: true })
-      }
+      const returnTo = consumeSafeReturnTo()
+      navigate(returnTo || '/employer/dashboard', { replace: true })
     } else {
       if (user) {
         const { exists, needsOnboarding } = await checkTalentProfile(user.id)
@@ -60,12 +85,8 @@ function App() {
         return
       }
       showSuccess('Signed in successfully!', 'Welcome Back')
-      if (returnTo) {
-        sessionStorage.removeItem('castallio_return_to')
-        navigate(returnTo, { replace: true })
-      } else {
-        navigate('/talent/dashboard', { replace: true })
-      }
+      const returnTo = consumeSafeReturnTo()
+      navigate(returnTo || '/talent/dashboard', { replace: true })
     }
   }
 
@@ -86,7 +107,8 @@ function App() {
     localStorage.removeItem('castallio_oauth_intent')
     localStorage.removeItem('castallio_signup_provider')
     localStorage.removeItem('castallio_signup_role')
-    navigate('/employer/dashboard', { replace: true })
+    const returnTo = consumeSafeReturnTo()
+    navigate(returnTo || '/employer/dashboard', { replace: true })
   }
 
   const handleTalentSetupSuccess = () => {
@@ -97,7 +119,8 @@ function App() {
     localStorage.removeItem('castallio_oauth_intent')
     localStorage.removeItem('castallio_signup_provider')
     localStorage.removeItem('castallio_signup_role')
-    navigate('/talent/dashboard', { replace: true })
+    const returnTo = consumeSafeReturnTo()
+    navigate(returnTo || '/talent/dashboard', { replace: true })
   }
 
   const handleLogout = async () => {
@@ -112,8 +135,8 @@ function App() {
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       <Routes>
-        {/* Smart Root Landing / Redirect */}
-        <Route path="/" element={<RootRedirect showToast={addToast} />} />
+        {/* Public Homepage (accessible to anonymous visitors and crawlers) */}
+        <Route path="/" element={<PublicHome />} />
 
         {/* Public Auth Routes */}
         <Route
@@ -138,13 +161,27 @@ function App() {
         />
         <Route path="/reset-password" element={<ResetPassword />} />
 
-        {/* Public Blog & Resources (no authentication required) */}
+        {/* Public Multidisciplinary AEC Job Directories & Search */}
+        <Route path="/find-jobs" element={<PublicJobDirectory />} />
+        <Route path="/jobs" element={<PublicJobDirectory />} />
+        <Route path="/jobs/discipline/:discipline" element={<PublicJobDirectory />} />
+        <Route path="/jobs/role/:role" element={<PublicJobDirectory />} />
+        <Route path="/jobs/job/:slug" element={<JobAppFallback />} />
+        <Route path="/jobs/:state/:city/:role" element={<PublicJobDirectory />} />
+        <Route path="/jobs/:state/:city" element={<PublicJobDirectory />} />
+        <Route path="/jobs/:state" element={<JobsSingleSegmentRouter />} />
+
+        {/* Public Employer Hiring Service Pages (separate intent from vacancy search) */}
+        <Route path="/hire" element={<HireTalent />} />
+        <Route path="/hire/:role" element={<HireTalent />} />
+
+        {/* Public Blog (canonical) & single-hop /resources redirect */}
         <Route path="/blog" element={<BlogList />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
-        <Route path="/resources" element={<BlogList />} />
-        <Route path="/resources/:slug" element={<BlogPostPage />} />
+        <Route path="/resources" element={<Navigate to="/blog" replace />} />
+        <Route path="/resources/:slug" element={<ResourcesPostRedirect />} />
 
-        {/* Public Legal Pages (supports all manual URL entry variations) */}
+        {/* Public Legal Pages */}
         <Route path="/terms" element={<TermsConditions />} />
         <Route path="/terms/" element={<TermsConditions />} />
         <Route path="/terms-and-conditions" element={<TermsConditions />} />
@@ -174,15 +211,8 @@ function App() {
         <Route path="/job-app-fallback/:id" element={<JobAppFallback />} />
         <Route path="/job-fallback" element={<JobAppFallback />} />
         <Route path="/job-fallback/:id" element={<JobAppFallback />} />
-        <Route
-          path="/jobs/:jobId"
-          element={<JobAppFallback />}
-        />
 
-        <Route
-          path="/walk-in-drives/:driveId"
-          element={<WalkInDriveAppFallback />}
-        />
+        <Route path="/walk-in-drives/:driveId" element={<WalkInDriveAppFallback />} />
         <Route path="/walk-in-drive-app-fallback" element={<WalkInDriveAppFallback />} />
         <Route path="/walk-in-drive-app-fallback/:id" element={<WalkInDriveAppFallback />} />
         <Route path="/walk-in-fallback" element={<WalkInDriveAppFallback />} />
@@ -243,7 +273,7 @@ function App() {
           }
         />
 
-        {/* Dedicated Standalone Talent Profile Route (opens in browser new tab) */}
+        {/* Dedicated Standalone Talent Profile Route */}
         <Route
           path="/talent-profile/:id"
           element={
@@ -261,7 +291,7 @@ function App() {
           }
         />
 
-        {/* Aliases for backwards compatibility */}
+        {/* Backwards-compatible internal aliases */}
         <Route path="/employer-dashboard" element={<Navigate to="/employer" replace />} />
         <Route path="/company-dashboard" element={<Navigate to="/employer/subscription" replace />} />
         <Route path="/subscription" element={<Navigate to="/employer/subscription" replace />} />
@@ -269,8 +299,11 @@ function App() {
         <Route path="/applications" element={<Navigate to="/talent?tab=applications" replace />} />
         <Route path="/my-applications" element={<Navigate to="/talent?tab=applications" replace />} />
 
-        {/* Catch-all fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Protected Admin Operations Console */}
+        <Route path="/admin/operations" element={<AdminOperations />} />
+
+        {/* Explicit 404 Not Found (never blindly redirects unknown URLs to homepage) */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </>
   )

@@ -1,95 +1,66 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
-import type { FC } from 'react'
+import { useState, useEffect, useMemo, type FC, type FormEvent } from 'react'
 import { useParams, useSearchParams, Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import { useSchema } from '../hooks/useSchema'
 import { useAuth } from '../hooks/useAuth'
+import {
+  extractJobIdFromSlug,
+  fetchPublicJobById,
+  submitJobReport,
+  type JobReportInput,
+} from '../lib/publicJobsService'
+import { SITE_BASE_URL, type NormalizedJobRecord } from '../lib/normalization'
+import { trackAnalyticsEvent } from '../lib/analytics'
 import './AppFallback.css'
 
-interface JobPostDetails {
-  id: string
-  title: string
-  category?: string
-  project_type?: string
-  experience?: string
-  work_type?: string
-  location?: string
-  salary_min?: string | number
-  salary_max?: string | number
-  currency?: string
-  job_description?: string
-  technical_requirements?: string
-  responsibilities?: string
-  company_id?: string
-  company_name?: string
-  company_logo?: string
-  created_at?: string
-}
-
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.castallioone.app&pcampaignid=web_share'
+const PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.castallioone.app&pcampaignid=web_share'
 const APP_SCHEME_PREFIX = 'castallioone://job'
 
 export const JobAppFallback: FC = () => {
-  const { id: paramId, jobId: paramJobId } = useParams<{ id?: string; jobId?: string }>()
+  const { id: paramId, jobId: paramJobId, slug: paramSlug } = useParams<{
+    id?: string
+    jobId?: string
+    slug?: string
+  }>()
   const [searchParams] = useSearchParams()
-  const resolvedJobId = paramId || paramJobId || searchParams.get('id') || searchParams.get('job_id') || searchParams.get('jobId') || ''
+  const rawIdentifier =
+    paramSlug ||
+    paramId ||
+    paramJobId ||
+    searchParams.get('id') ||
+    searchParams.get('job_id') ||
+    searchParams.get('jobId') ||
+    ''
+  const resolvedJobId = extractJobIdFromSlug(rawIdentifier)
 
-  const [job, setJob] = useState<JobPostDetails | null>(null)
+  const [job, setJob] = useState<NormalizedJobRecord | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
-  const autoRedirectRef = useRef<boolean>(false)
-  const { user } = useAuth()
-  const userRole = localStorage.getItem('castallio_user_role') || user?.user_metadata?.role || 'talent'
+  const [showReportForm, setShowReportForm] = useState<boolean>(false)
+  const [reportReason, setReportReason] = useState<JobReportInput['reasonCode']>('expired_or_filled')
+  const [reportDetails, setReportDetails] = useState<string>('')
+  const [reportSubmitting, setReportSubmitting] = useState<boolean>(false)
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null)
 
-  // 1. Fetch real job post from Supabase
+  const { user } = useAuth()
+  const userRole =
+    localStorage.getItem('castallio_user_role') || user?.user_metadata?.role || 'talent'
+
   useEffect(() => {
     let isMounted = true
 
-    async function fetchJobDetails() {
+    async function loadJob() {
+      if (!resolvedJobId) {
+        setLoading(false)
+        return
+      }
       try {
-        const JOB_DETAIL_COLUMNS =
-          'id, title, category, project_type, experience, work_type, location, salary_min, salary_max, currency, job_description, technical_requirements, responsibilities, company_id, created_at'
-        let query = supabase.from('create_job_post').select(JOB_DETAIL_COLUMNS)
-
-        if (resolvedJobId) {
-          query = query.eq('id', resolvedJobId)
-        } else {
-          // If no specific ID, load latest active requisition
-          query = query.order('created_at', { ascending: false }).limit(1)
-        }
-
-        const { data: jobRows, error: jobErr } = await query
-
-        if (jobErr) {
-          console.warn('Error fetching job details for fallback:', jobErr.message)
-        }
-
-        const jobData = jobRows && jobRows.length > 0 ? jobRows[0] : null
-
-        if (jobData) {
-          let companyName = 'Castallio Enterprise Partner'
-          let companyLogo = ''
-
-          if (jobData.company_id) {
-            const { data: comp } = await supabase
-              .from('companies')
-              .select('name, logo_url')
-              .eq('id', jobData.company_id)
-              .maybeSingle()
-
-            if (comp?.name) companyName = comp.name
-            if (comp?.logo_url) companyLogo = comp.logo_url
-          }
-
-          if (isMounted) {
-            setJob({
-              ...jobData,
-              company_name: companyName,
-              company_logo: companyLogo,
-            })
-          }
+        setLoading(true)
+        const record = await fetchPublicJobById(resolvedJobId)
+        if (isMounted) {
+          setJob(record)
         }
       } catch (err) {
-        console.error('Failed to load job for fallback:', err)
+        console.error('Failed to load public job detail:', err)
       } finally {
         if (isMounted) {
           setLoading(false)
@@ -97,266 +68,378 @@ export const JobAppFallback: FC = () => {
       }
     }
 
-    void fetchJobDetails()
-
+    void loadJob()
     return () => {
       isMounted = false
     }
   }, [resolvedJobId])
 
-  // 2. Mobile Deep Link Intent trigger on Android
   useEffect(() => {
-    if (!autoRedirectRef.current && resolvedJobId && typeof window !== 'undefined') {
-      const isAndroid = /Android/i.test(navigator.userAgent)
-      if (isAndroid) {
-        autoRedirectRef.current = true
-        const deepLinkUri = `${APP_SCHEME_PREFIX}/${resolvedJobId}`
-        // Attempt deep link navigation
-        window.location.href = deepLinkUri
-      }
+    if (!loading && job) {
+      trackAnalyticsEvent(
+        'job_detail_view',
+        {
+          job_id: job.id,
+          discipline: job.classification.primaryDiscipline?.slug || 'aec',
+          role: job.classification.primaryRole?.slug || 'unmapped',
+          city: job.primaryCitySlug || 'unknown',
+          job_status: job.authenticity.isActive ? 'active' : 'closed_or_expired',
+        },
+        `job_detail_view:${job.id}`
+      )
     }
-  }, [resolvedJobId])
+  }, [loading, job])
 
-  const deepLinkUrl = resolvedJobId
-    ? `${APP_SCHEME_PREFIX}/${resolvedJobId}`
-    : 'castallioone://home'
+  const deepLinkUrl = job ? `${APP_SCHEME_PREFIX}/${job.id}` : 'castallioone://home'
+  const isClosedOrExpired = Boolean(job && !job.authenticity.isActive)
 
-  const getCompanyInitial = (name?: string) => {
-    if (!name) return 'C1'
-    return name.slice(0, 2).toUpperCase()
-  }
-
-  const technicalTags = job?.technical_requirements
-    ? job.technical_requirements
-        .split(/[,•\n]/)
-        .map((t) => t.trim())
-        .filter(Boolean)
-    : []
-
-  // Dynamic Schema.org structured data (JobPosting & BreadcrumbList) for SEO
+  // Emit JobPosting JSON-LD ONLY for active, eligible individual job pages!
+  // Closed/expired archived pages MUST NOT emit active JobPosting markup.
   const schemaData = useMemo(() => {
     if (!job) return null
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://castallioone.com'
-    const pageUrl = `${origin}/jobs/${job.id}`
-    const isRemote =
-      job.work_type?.toLowerCase().includes('remote') ||
-      job.location?.toLowerCase().includes('remote')
-
-    const fullDescription =
-      [
-        job.job_description,
-        job.responsibilities ? `Responsibilities:\n${job.responsibilities}` : '',
-        job.technical_requirements ? `Requirements:\n${job.technical_requirements}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n') || job.title
-
-    let employmentType = 'FULL_TIME'
-    const wt = (job.work_type || '').toLowerCase()
-    if (wt.includes('part')) employmentType = 'PART_TIME'
-    else if (wt.includes('contract') || wt.includes('freelance')) employmentType = 'CONTRACTOR'
-    else if (wt.includes('intern')) employmentType = 'INTERN'
-
-    const datePosted = job.created_at || new Date().toISOString()
-    const validThroughDate = new Date(new Date(datePosted).getTime() + 90 * 24 * 60 * 60 * 1000).toISOString()
+    const canonicalUrl = `${SITE_BASE_URL}${job.canonicalJobPath}`
+    const crumbs: Array<Record<string, unknown>> = [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_BASE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Jobs', item: `${SITE_BASE_URL}/jobs/` },
+    ]
+    if (job.primaryState && job.primaryStateSlug) {
+      crumbs.push({
+        '@type': 'ListItem',
+        position: crumbs.length + 1,
+        name: job.primaryState,
+        item: `${SITE_BASE_URL}/jobs/${job.primaryStateSlug}/`,
+      })
+    }
+    if (job.primaryCity && job.primaryStateSlug && job.primaryCitySlug) {
+      crumbs.push({
+        '@type': 'ListItem',
+        position: crumbs.length + 1,
+        name: job.primaryCity,
+        item: `${SITE_BASE_URL}/jobs/${job.primaryStateSlug}/${job.primaryCitySlug}/`,
+      })
+    }
+    crumbs.push({
+      '@type': 'ListItem',
+      position: crumbs.length + 1,
+      name: job.originalTitle,
+      item: canonicalUrl,
+    })
 
     const graph: Record<string, unknown>[] = [
       {
-        '@type': 'JobPosting',
-        title: job.title,
-        description: fullDescription.replace(/\n/g, '<br/>'),
-        datePosted,
-        validThrough: validThroughDate,
-        employmentType,
-        hiringOrganization: {
-          '@type': 'Organization',
-          name: job.company_name || 'Castallio Enterprise Partner',
-          logo: job.company_logo || `${origin}/favicon-512x512.png`,
-        },
-        jobLocation: isRemote
-          ? {
-              '@type': 'Place',
-              applicantLocationRequirements: {
-                '@type': 'Country',
-                name: 'Worldwide',
-              },
-            }
-          : {
-              '@type': 'Place',
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: job.location || 'India',
-              },
-            },
-        jobLocationType: isRemote ? 'TELECOMMUTE' : undefined,
-        baseSalary: job.salary_min
-          ? {
-              '@type': 'MonetaryAmount',
-              currency: job.currency || 'INR',
-              value: {
-                '@type': 'QuantitativeValue',
-                minValue: Number(job.salary_min) || undefined,
-                maxValue: job.salary_max ? Number(job.salary_max) : undefined,
-                unitText: 'MONTH',
-              },
-            }
-          : undefined,
-      },
-      {
         '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: origin },
-          { '@type': 'ListItem', position: 2, name: 'Jobs', item: `${origin}/find-jobs` },
-          { '@type': 'ListItem', position: 3, name: job.title, item: pageUrl },
-        ],
+        itemListElement: crumbs,
       },
     ]
 
+    if (job.isIndexableJob && !isClosedOrExpired) {
+      const fullDescHtml = [
+        job.description,
+        job.responsibilities ? `Responsibilities:\n${job.responsibilities}` : '',
+        job.technicalRequirements ? `Technical Requirements:\n${job.technicalRequirements}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+
+      const primaryEmploymentTypes = job.classification.employmentTypes.map((e) => e.schemaValue)
+      const validThroughValue = job.employerDeadline || job.freshnessExpiresAt || undefined
+
+      const hiringOrg: Record<string, unknown> = job.isConfidential
+        ? { '@type': 'Organization', name: 'Confidential' }
+        : {
+            '@type': 'Organization',
+            name: job.companyName,
+            ...(job.companyWebsite ? { sameAs: job.companyWebsite } : {}),
+            ...(job.companyLogoUrl ? { logo: job.companyLogoUrl } : {}),
+          }
+
+      const posting: Record<string, unknown> = {
+        '@type': 'JobPosting',
+        title: job.originalTitle,
+        description: fullDescHtml.replace(/\n/g, '<br/>'),
+        datePosted: job.datePosted || undefined,
+        ...(validThroughValue ? { validThrough: `${validThroughValue}T23:59:59+05:30` } : {}),
+        employmentType:
+          primaryEmploymentTypes.length === 1
+            ? primaryEmploymentTypes[0]
+            : primaryEmploymentTypes.length > 1
+            ? primaryEmploymentTypes
+            : 'FULL_TIME',
+        hiringOrganization: hiringOrg,
+        identifier: {
+          '@type': 'PropertyValue',
+          name: 'Castallio One',
+          value: job.id,
+        },
+        directApply: false,
+        url: canonicalUrl,
+      }
+
+      if (job.classification.workArrangement.isFullyRemote) {
+        posting.jobLocationType = 'TELECOMMUTE'
+        posting.applicantLocationRequirements = {
+          '@type': 'Country',
+          name: 'India',
+        }
+      } else if (job.primaryCity && job.primaryState) {
+        posting.jobLocation = {
+          '@type': 'Place',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: job.primaryCity,
+            addressRegion: job.primaryState,
+            addressCountry: 'IN',
+          },
+        }
+      }
+
+      if (job.salary.includeInSchema && job.salary.schemaBaseSalary) {
+        posting.baseSalary = job.salary.schemaBaseSalary
+      }
+
+      graph.unshift(posting)
+    }
+
     return graph
-  }, [job])
+  }, [job, isClosedOrExpired])
+
+  const canonicalUrl = job ? `${SITE_BASE_URL}${job.canonicalJobPath}` : `${SITE_BASE_URL}/jobs/`
 
   useSchema(
     schemaData,
     'job-posting-schema',
     job
       ? {
-          title: `${job.title} at ${job.company_name || 'Castallio One'} | BIM & AEC Opportunities`,
+          title: `${job.originalTitle}${job.primaryCity ? ` in ${job.primaryCity}` : ''} | Castallio One`,
           description: (
-            job.job_description ||
-            `Explore ${job.title} job opening in ${job.location || 'AEC industry'}. Apply via Castallio One.`
-          ).slice(0, 160),
-          canonicalUrl: `${typeof window !== 'undefined' ? window.location.origin : 'https://castallioone.com'}/jobs/${job.id}`,
-          ogImage: job.company_logo || 'https://castallioone.com/favicon-512x512.png',
+            job.description ||
+            `${job.originalTitle} opening in ${job.primaryCity || 'India'} on Castallio One.`
+          ).slice(0, 158),
+          canonicalUrl,
+          ogImage: job.companyLogoUrl || `${SITE_BASE_URL}/favicon-512x512.png`,
           ogType: 'website',
+          robots: job.isIndexableJob && !isClosedOrExpired ? 'index, follow' : 'noindex, follow',
         }
-      : undefined
+      : {
+          title: 'Job Listing Not Found | Castallio One',
+          description: 'This job listing is no longer available on Castallio One.',
+          robots: 'noindex, follow',
+        }
   )
+
+  const getCompanyInitial = (name?: string) => {
+    if (!name) return 'C1'
+    return name.slice(0, 2).toUpperCase()
+  }
+
+  const handleSubmitReport = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!job) return
+    setReportSubmitting(true)
+    setReportFeedback(null)
+    try {
+      const res = await submitJobReport({
+        jobId: job.id,
+        reasonCode: reportReason,
+        details: reportDetails,
+      })
+      if (res.ok) {
+        setReportFeedback('Thank you. Your report has been queued for administrator review.')
+        setReportDetails('')
+        setShowReportForm(false)
+      } else {
+        setReportFeedback(res.error || 'Could not submit report right now.')
+      }
+    } finally {
+      setReportSubmitting(false)
+    }
+  }
+
+  const returnToApplyPath = job ? `/talent/find-jobs?job=${encodeURIComponent(job.id)}` : '/talent/find-jobs'
 
   return (
     <div className="af-page-container">
-      {/* ── Top Header ── */}
       <header className="af-header">
         <Link to="/" className="af-brand-link">
           <img src="/app_icon.png" alt="Castallio One" className="af-brand-logo" />
           <span className="af-brand-name">Castallio One</span>
         </Link>
-        <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="af-header-cta">
-          <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-            download
-          </span>
-          <span>Get App</span>
-        </a>
+        <nav style={{ display: 'flex', alignItems: 'center', gap: '12px' }} aria-label="Job page navigation">
+          <Link to="/jobs/" style={{ color: '#0f172a', textDecoration: 'none', fontSize: '13.5px', fontWeight: 600 }}>
+            All Jobs
+          </Link>
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="af-header-cta"
+            onClick={() => trackAnalyticsEvent('app_store_click', { source: 'job_detail_header' })}
+          >
+            <span>Android App</span>
+          </a>
+        </nav>
       </header>
 
-      {/* ── Main Content ── */}
       <main className="af-main">
-        {/* Smart App Banner */}
-        <section className="af-smart-banner" aria-label="Mobile App Action">
-          <div className="af-banner-top">
-            <div className="af-android-icon-box">
-              <svg viewBox="0 0 24 24">
-                <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9996.4482.9996.9993.0001.5511-.4485.9997-.9996.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 0 0-.1521-.5676.416.416 0 0 0-.5676.1521l-2.0223 3.503C15.5802 7.844 13.8601 7.29 12 7.29s-3.5802.554-5.1378 1.6597L4.8399 5.4467a.416.416 0 0 0-.5676-.1521.416.416 0 0 0-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="af-banner-title">Opening in Castallio One Android App</h2>
-              <p className="af-banner-desc">
-                If the application didn’t launch automatically, tap below to open or install it from Google Play.
-              </p>
-            </div>
-          </div>
-          <a href={deepLinkUrl} className="btn-af-primary" style={{ background: '#ffffff', color: '#00234b' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-              open_in_new
-            </span>
-            <span>Tap to Open in Castallio One App</span>
-          </a>
-        </section>
+        {job && (
+          <nav
+            aria-label="Breadcrumb"
+            style={{ fontSize: '13px', color: '#475569', marginBottom: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}
+          >
+            <Link to="/" style={{ color: '#00418f', textDecoration: 'none' }}>Home</Link>
+            <span>/</span>
+            <Link to="/jobs/" style={{ color: '#00418f', textDecoration: 'none' }}>Jobs</Link>
+            {job.primaryState && job.primaryStateSlug && (
+              <>
+                <span>/</span>
+                <Link to={`/jobs/${job.primaryStateSlug}/`} style={{ color: '#00418f', textDecoration: 'none' }}>
+                  {job.primaryState}
+                </Link>
+              </>
+            )}
+            {job.primaryCity && job.primaryStateSlug && job.primaryCitySlug && (
+              <>
+                <span>/</span>
+                <Link
+                  to={`/jobs/${job.primaryStateSlug}/${job.primaryCitySlug}/`}
+                  style={{ color: '#00418f', textDecoration: 'none' }}
+                >
+                  {job.primaryCity}
+                </Link>
+              </>
+            )}
+          </nav>
+        )}
 
-        {/* Job Requisition Card */}
         <article className="af-card">
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '12px 0' }}>
               <div className="af-skeleton" style={{ height: '28px', width: '70%' }} />
               <div className="af-skeleton" style={{ height: '18px', width: '40%' }} />
-              <div className="af-skeleton" style={{ height: '70px', width: '100%' }} />
+              <div className="af-skeleton" style={{ height: '90px', width: '100%' }} />
             </div>
           ) : job ? (
             <>
-              {/* Header block */}
+              {isClosedOrExpired && (
+                <div
+                  role="status"
+                  style={{
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#991b1b',
+                    padding: '12px 16px',
+                    borderRadius: '8px',
+                    marginBottom: '16px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                  }}
+                >
+                  This job listing is {job.authenticity.isClosed ? 'closed' : 'expired'} and is no
+                  longer accepting applications. Browse active roles below.
+                </div>
+              )}
+
               <div className="af-card-header">
                 <div className="af-org-badge">
                   <div className="af-avatar-box">
-                    {job.company_logo ? (
-                      <img src={job.company_logo} alt={job.company_name} />
+                    {job.companyLogoUrl ? (
+                      <img src={job.companyLogoUrl} alt={job.companyName} />
                     ) : (
-                      getCompanyInitial(job.company_name)
+                      getCompanyInitial(job.companyName)
                     )}
                   </div>
                   <div className="af-title-group">
-                    <h1>{job.title}</h1>
+                    <h1>{job.originalTitle}</h1>
                     <div className="af-company-name">
-                      <span>{job.company_name}</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#16a34a' }}>
-                        verified
-                      </span>
+                      <span>{job.companyName}</span>
+                      {job.isEmployerVerified && (
+                        <span
+                          style={{
+                            fontSize: '12px',
+                            color: '#15803d',
+                            background: '#dcfce7',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          Verified Employer
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="af-pill-row">
-                  {job.work_type && <span className="af-badge af-badge-primary">{job.work_type}</span>}
-                  {job.category && <span className="af-badge">{job.category}</span>}
+                  <span className="af-badge af-badge-primary">
+                    {job.classification.workArrangement.label}
+                  </span>
+                  {job.classification.primaryDiscipline && (
+                    <span className="af-badge">{job.classification.primaryDiscipline.shortName}</span>
+                  )}
+                  {job.numberOfOpenings > 1 && (
+                    <span className="af-badge">{job.numberOfOpenings} openings</span>
+                  )}
                 </div>
               </div>
 
-              {/* Highlights Info Grid */}
               <div className="af-info-grid">
                 <div className="af-info-item">
-                  <span className="material-symbols-outlined af-info-icon">location_on</span>
                   <div className="af-info-content">
                     <span className="af-info-label">Location</span>
-                    <span className="af-info-val">{job.location || 'India (Flexible)'}</span>
+                    <span className="af-info-val">
+                      {job.primaryCity && job.primaryState
+                        ? `${job.primaryCity}, ${job.primaryState}`
+                        : job.locations.primary.isRemote
+                        ? 'Remote (India)'
+                        : job.locations.primary.rawInput || 'Location Pending Confirmation'}
+                    </span>
                   </div>
                 </div>
 
-                <div className="af-info-item">
-                  <span className="material-symbols-outlined af-info-icon">work_history</span>
-                  <div className="af-info-content">
-                    <span className="af-info-label">Experience</span>
-                    <span className="af-info-val">{job.experience || '1-3 years'}</span>
-                  </div>
-                </div>
-
-                {(job.salary_min || job.salary_max) && (
+                {job.experience && (
                   <div className="af-info-item">
-                    <span className="material-symbols-outlined af-info-icon">payments</span>
                     <div className="af-info-content">
-                      <span className="af-info-label">Compensation</span>
-                      <span className="af-info-val">
-                        ₹{job.salary_min ? Number(job.salary_min).toLocaleString('en-IN') : 'Negotiable'}
-                        {job.salary_max ? ` - ₹${Number(job.salary_max).toLocaleString('en-IN')}` : ''}
-                      </span>
+                      <span className="af-info-label">Experience</span>
+                      <span className="af-info-val">{job.experience}</span>
                     </div>
                   </div>
                 )}
 
-                <div className="af-info-item">
-                  <span className="material-symbols-outlined af-info-icon">verified_user</span>
-                  <div className="af-info-content">
-                    <span className="af-info-label">Verification</span>
-                    <span className="af-info-val" style={{ color: '#16a34a' }}>Direct Recruiter Post</span>
+                {job.salary.publicDisplay && (
+                  <div className="af-info-item">
+                    <div className="af-info-content">
+                      <span className="af-info-label">Compensation</span>
+                      <span className="af-info-val">{job.salary.publicDisplay}</span>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {job.datePosted && (
+                  <div className="af-info-item">
+                    <div className="af-info-content">
+                      <span className="af-info-label">Posted</span>
+                      <span className="af-info-val">{job.datePosted}</span>
+                    </div>
+                  </div>
+                )}
+
+                {job.employerDeadline && (
+                  <div className="af-info-item">
+                    <div className="af-info-content">
+                      <span className="af-info-label">Application Deadline</span>
+                      <span className="af-info-val">{job.employerDeadline}</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Technical Requirements / Skills */}
-              {technicalTags.length > 0 && (
+              {job.skills.length > 0 && (
                 <div className="af-section-block">
-                  <h3 className="af-section-title">Required Competencies</h3>
+                  <h2 className="af-section-title">Skills &amp; Software Mentioned</h2>
                   <div className="af-skill-tags-row">
-                    {technicalTags.map((tag, idx) => (
+                    {job.skills.map((tag, idx) => (
                       <span key={idx} className="af-skill-tag">
                         {tag}
                       </span>
@@ -365,125 +448,219 @@ export const JobAppFallback: FC = () => {
                 </div>
               )}
 
-              {/* Job Description Preview */}
-              {job.job_description && (
+              {job.description && (
                 <div className="af-section-block">
-                  <h3 className="af-section-title">Job Overview</h3>
-                  <p className="af-desc-text">
-                    {job.job_description.length > 320
-                      ? `${job.job_description.slice(0, 320)}...`
-                      : job.job_description}
-                  </p>
+                  <h2 className="af-section-title">Job Description</h2>
+                  <div className="af-desc-text" style={{ whiteSpace: 'pre-line' }}>
+                    {job.description}
+                  </div>
                 </div>
               )}
 
-              {/* Actions Cluster */}
-              <div className="af-actions-cluster">
-                <a href={deepLinkUrl} className="btn-af-primary">
-                  <span className="material-symbols-outlined">launch</span>
-                  <span>Open &amp; Apply in App</span>
-                </a>
+              {job.responsibilities && (
+                <div className="af-section-block">
+                  <h2 className="af-section-title">Key Responsibilities</h2>
+                  <div className="af-desc-text" style={{ whiteSpace: 'pre-line' }}>
+                    {job.responsibilities}
+                  </div>
+                </div>
+              )}
 
-                <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="btn-af-google-play">
-                  <svg viewBox="0 0 24 24" style={{ width: '20px', height: '20px', fill: '#3ddc84' }}>
-                    <path d="M3.609 1.814L13.792 12 3.61 22.186c-.198-.225-.31-.518-.31-.836V2.65c0-.318.112-.611.31-.836zM15.207 13.414l2.193 2.193-11.455 6.613 9.262-8.806zm0-2.828L5.945 1.78l11.455 6.613-2.193 2.193zm1.414 1.414l3.774-2.179c.81-.468.81-1.229 0-1.696L16.621 6.35 14.5 8.471l2.121 2.121 1.414 1.414z" />
-                  </svg>
-                  <span>Get it on Google Play</span>
-                </a>
+              {job.technicalRequirements && (
+                <div className="af-section-block">
+                  <h2 className="af-section-title">Requirements</h2>
+                  <div className="af-desc-text" style={{ whiteSpace: 'pre-line' }}>
+                    {job.technicalRequirements}
+                  </div>
+                </div>
+              )}
 
-                {user ? (
-                  userRole === 'employers' ? (
-                    <Link to="/employer/dashboard" className="btn-af-secondary">
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                        dashboard
-                      </span>
-                      <span>Go to Employer Dashboard</span>
+              {/* Application Guidance & Primary Actions */}
+              {!isClosedOrExpired && (
+                <div className="af-section-block">
+                  <h2 className="af-section-title">How to Apply</h2>
+                  <p className="af-desc-text" style={{ marginBottom: '14px' }}>
+                    Reading public job listings does not require an account. To submit an
+                    application, sign in to your Castallio One professional profile with an uploaded
+                    CV. Your selected job will stay ready after sign-in.
+                  </p>
+
+                  <div className="af-actions-cluster">
+                    {user ? (
+                      userRole === 'employers' ? (
+                        <Link to="/employer/dashboard" className="btn-af-primary">
+                          Go to Employer Dashboard
+                        </Link>
+                      ) : (
+                        <Link
+                          to={returnToApplyPath}
+                          className="btn-af-primary"
+                          onClick={() =>
+                            trackAnalyticsEvent('apply_start', {
+                              job_id: job.id,
+                              source: 'public_job_detail_authenticated',
+                            })
+                          }
+                        >
+                          Continue to Apply on Web
+                        </Link>
+                      )
+                    ) : (
+                      <Link
+                        to={`/signin?returnTo=${encodeURIComponent(returnToApplyPath)}`}
+                        className="btn-af-primary"
+                        onClick={() => {
+                          sessionStorage.setItem('castallio_return_to', returnToApplyPath)
+                          trackAnalyticsEvent('apply_start', {
+                            job_id: job.id,
+                            source: 'public_job_detail_signin',
+                          })
+                        }}
+                      >
+                        Sign in to Apply on Web
+                      </Link>
+                    )}
+
+                    <a
+                      href={deepLinkUrl}
+                      className="btn-af-secondary"
+                      onClick={() =>
+                        trackAnalyticsEvent('app_store_click', {
+                          source: 'job_detail_open_app',
+                          job_id: job.id,
+                        })
+                      }
+                    >
+                      Open in Android App (Optional)
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Related Directories */}
+              <div className="af-section-block">
+                <h2 className="af-section-title">Related Directories</h2>
+                <div className="af-skill-tags-row">
+                  {job.classification.primaryRole && job.primaryStateSlug && job.primaryCitySlug && (
+                    <Link
+                      to={`/jobs/${job.primaryStateSlug}/${job.primaryCitySlug}/${job.classification.primaryRole.slug}/`}
+                      className="af-skill-tag"
+                      style={{ textDecoration: 'none', color: '#00418f' }}
+                    >
+                      {job.classification.primaryRole.name} Jobs in {job.primaryCity}
                     </Link>
-                  ) : (
-                    <Link to={`/talent/find-jobs?job=${job.id}`} className="btn-af-secondary">
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                        badge
-                      </span>
-                      <span>View in Talent Portal</span>
+                  )}
+                  {job.classification.primaryRole && (
+                    <Link
+                      to={`/jobs/role/${job.classification.primaryRole.slug}/`}
+                      className="af-skill-tag"
+                      style={{ textDecoration: 'none', color: '#00418f' }}
+                    >
+                      {job.classification.primaryRole.name} Jobs in India
                     </Link>
-                  )
-                ) : (
-                  <Link
-                    to={`/signin?returnTo=/jobs/${resolvedJobId || job.id}`}
-                    className="btn-af-secondary"
-                    onClick={() => {
-                      sessionStorage.setItem('castallio_return_to', `/jobs/${resolvedJobId || job.id}`)
+                  )}
+                  {job.classification.primaryDiscipline && (
+                    <Link
+                      to={`/jobs/discipline/${job.classification.primaryDiscipline.slug}/`}
+                      className="af-skill-tag"
+                      style={{ textDecoration: 'none', color: '#00418f' }}
+                    >
+                      {job.classification.primaryDiscipline.shortName} Jobs
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {/* Report Job Action */}
+              <div className="af-section-block" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
+                {reportFeedback && (
+                  <p role="status" style={{ color: '#166534', fontSize: '13.5px', marginBottom: '10px' }}>
+                    {reportFeedback}
+                  </p>
+                )}
+                {!showReportForm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowReportForm(true)}
+                    style={{
+                      background: 'none',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '6px',
+                      padding: '6px 12px',
+                      fontSize: '12.5px',
+                      color: '#475569',
+                      cursor: 'pointer',
                     }}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                      login
-                    </span>
-                    <span>Sign in to Apply on Web</span>
-                  </Link>
+                    Report an issue with this listing
+                  </button>
+                ) : (
+                  <form onSubmit={handleSubmitReport} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <label htmlFor="report-reason" style={{ fontSize: '13px', fontWeight: 600 }}>
+                      Report Reason
+                    </label>
+                    <select
+                      id="report-reason"
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value as JobReportInput['reasonCode'])}
+                      style={{ padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                    >
+                      <option value="expired_or_filled">Position is closed or filled</option>
+                      <option value="wrong_location">Incorrect city or state</option>
+                      <option value="inaccurate_salary">Inaccurate or misleading salary</option>
+                      <option value="duplicate_listing">Duplicate listing</option>
+                      <option value="spam_or_fake">Suspicious or test posting</option>
+                      <option value="other">Other issue</option>
+                    </select>
+                    <textarea
+                      rows={2}
+                      placeholder="Optional details for our moderation team..."
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                      style={{ padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                    />
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button type="submit" className="btn-af-primary" disabled={reportSubmitting}>
+                        {reportSubmitting ? 'Submitting...' : 'Submit Report'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-af-secondary"
+                        onClick={() => setShowReportForm(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
             </>
           ) : (
             <div style={{ textAlign: 'center', padding: '30px 10px' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '48px', color: '#94a3b8' }}>
-                work_off
-              </span>
-              <h2 style={{ fontSize: '18px', margin: '12px 0 6px' }}>Requisition Not Found</h2>
-              <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px' }}>
-                This job posting may have been fulfilled or expired. Open the Castallio One app to browse active AEC requisitions.
+              <h1 style={{ fontSize: '20px', margin: '12px 0 6px' }}>Job Listing Not Found (404)</h1>
+              <p style={{ fontSize: '14px', color: '#64748b', margin: '0 0 20px' }}>
+                This job posting may have been closed, removed, or the link may be invalid.
               </p>
-              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="btn-af-primary">
-                Explore Jobs on Google Play
-              </a>
+              <Link to="/jobs/" className="btn-af-primary">
+                Browse Active AEC Jobs
+              </Link>
             </div>
           )}
         </article>
-
-        {/* Benefits of the Castallio One Android App */}
-        <section className="af-features-card" aria-label="Why use Castallio One App">
-          <h3 className="af-features-title">Why Use the Castallio One Mobile App?</h3>
-
-          <div className="af-feature-item">
-            <div className="af-feature-icon">
-              <span className="material-symbols-outlined">bolt</span>
-            </div>
-            <div className="af-feature-body">
-              <strong>1-Tap Instant Application</strong>
-              <span>Apply directly with your pre-verified AEC skill credentials &amp; portfolio.</span>
-            </div>
-          </div>
-
-          <div className="af-feature-item">
-            <div className="af-feature-icon">
-              <span className="material-symbols-outlined">notifications_active</span>
-            </div>
-            <div className="af-feature-body">
-              <strong>Real-Time Recruiter Alerts</strong>
-              <span>Get instant push notifications when employers shortlist you or schedule interviews.</span>
-            </div>
-          </div>
-
-          <div className="af-feature-item">
-            <div className="af-feature-icon">
-              <span className="material-symbols-outlined">view_in_ar</span>
-            </div>
-            <div className="af-feature-body">
-              <strong>Interactive 3D BIM Viewer</strong>
-              <span>Showcase your 3D models (.rvt, .ifc) directly on mobile during recruiter conversations.</span>
-            </div>
-          </div>
-        </section>
       </main>
 
-      {/* ── Footer ── */}
       <footer className="af-footer">
         <p>&copy; {new Date().getFullYear()} Castallio One. All rights reserved.</p>
         <p>
+          <Link to="/jobs/">Jobs Directory</Link>
+          <span>•</span>
+          <Link to="/blog">Career Guides</Link>
+          <span>•</span>
           <Link to="/privacy">Privacy Policy</Link>
           <span>•</span>
-          <Link to="/terms">Terms of Service</Link>
+          <Link to="/terms">Terms</Link>
           <span>•</span>
-          <Link to="/app-privacy">Mobile App Policy</Link>
+          <Link to="/app-privacy">App Privacy</Link>
         </p>
       </footer>
     </div>

@@ -5,8 +5,10 @@ on:
     branches:
       - master
   schedule:
-    # Daily at midnight UTC (5:30 AM IST) for automatic SEO refreshes
-    - cron: '30 0 * * *'
+    # Twice daily reconciliation for job expiry, directories, and sitemaps
+    - cron: '30 0,12 * * *'
+  repository_dispatch:
+    types: [job_lifecycle_changed, blog_published]
   workflow_dispatch: # Allows 1-click manual trigger anytime
 
 jobs:
@@ -46,8 +48,12 @@ jobs:
 
       - name: 🔍 Run SEO & Sitemaps pipeline
         env:
+          SITE_BASE_URL: https://www.castallioone.com
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GOOGLE_INDEXING_CLIENT_EMAIL: ${{ secrets.GOOGLE_INDEXING_CLIENT_EMAIL }}
+          GOOGLE_INDEXING_PRIVATE_KEY: ${{ secrets.GOOGLE_INDEXING_PRIVATE_KEY }}
         run: npm run seo:generate
 
       - name: 🏗️ Build production application
@@ -69,7 +75,7 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A public/jobs/ public/sitemap* public/llms.txt scripts/seo-generator/jobs.json || true
+          git add -A public/jobs/ public/blog/ public/sitemap* public/llms.txt scripts/seo-generator/jobs.json || true
           if git diff --staged --quiet; then
             echo "No new SEO changes to commit."
           else

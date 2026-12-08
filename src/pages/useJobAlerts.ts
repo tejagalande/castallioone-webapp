@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react'
+import { trackAnalyticsEvent } from '../lib/analytics'
 
 export interface OpportunityMatch {
   id: string
@@ -202,6 +203,11 @@ export function useJobAlerts() {
     }
 
     setAlerts((prev) => [newAlert, ...prev])
+    trackAnalyticsEvent('job_alert_created', {
+      role_title: newRoleTitle.trim().slice(0, 60),
+      location: newLocationType.trim().slice(0, 40),
+      instant: newIsInstant,
+    })
     setIsCreateModalOpen(false)
     setNewRoleTitle('')
     setNewTargetFirms('')

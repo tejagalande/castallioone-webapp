@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { sanitizeReturnToPath } from '../lib/analytics'
 import './SignIn.css'
 
 type AuthTab = 'talent' | 'employers'
@@ -16,9 +17,13 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
   const [searchParams] = useSearchParams()
 
   useEffect(() => {
-    const returnToParam = searchParams.get('returnTo') || (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
-    if (returnToParam) {
-      sessionStorage.setItem('castallio_return_to', returnToParam)
+    const stateFrom = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from
+    const stateFromFull = stateFrom?.pathname
+      ? `${stateFrom.pathname}${stateFrom.search || ''}`
+      : null
+    const safeReturnTo = sanitizeReturnToPath(searchParams.get('returnTo') || stateFromFull)
+    if (safeReturnTo) {
+      sessionStorage.setItem('castallio_return_to', safeReturnTo)
     }
 
     // Clean any OAuth code or hash remnants from URL
@@ -130,12 +135,11 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
 
           <div className="signin-tagline">
             <h2>
-              <span className="headline-highlight">Hire</span> the World's Best Architect, Engineering and Construction Talent
+              <span className="headline-highlight">Architecture,</span> Engineering &amp; Construction Hiring
             </h2>
             <p>
-              Join <strong className="subtitle-metric">50,000+</strong> companies hiring from a pool of{' '}
-              <strong className="subtitle-metric">100,000+</strong> Architects, Civil, Mechanical and Electrical Engineers.{' '}
-              <span className="subtitle-ai">Our AI</span> finds the right match across the globe, faster and smarter.
+              Connect with hiring practices and opportunities across Civil, Architecture, Interior
+              Design, Mechanical, Electrical, MEP, Project Management, and BIM on Castallio One.
             </p>
           </div>
 

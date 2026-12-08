@@ -1,0 +1,445 @@
+{
+  "generatedAt": "2026-12-08T06:38:55.079Z",
+  "sourceFile": "scripts\\seo-generator\\jobs.json",
+  "summary": {
+    "totalInspected": 14,
+    "indexableUniqueListings": 6,
+    "indexableTotalPositions": 6,
+    "locationCorrectionsCount": 5,
+    "salaryFlagsCount": 10,
+    "authenticityOrExpiryFlagsCount": 8,
+    "roleFlagsCount": 0,
+    "employerUnlinkedCount": 14,
+    "likelyDuplicatePairsCount": 0
+  },
+  "locationCorrections": [
+    {
+      "jobId": "a724ce21-13a7-41ac-97e7-673149e3d7f1",
+      "title": "BIM Modeler",
+      "original": {
+        "city": "Kochi",
+        "state": "Maharashtra"
+      },
+      "proposed": {
+        "normalized_city": "Kochi",
+        "normalized_city_slug": "kochi",
+        "normalized_state": "Kerala",
+        "normalized_state_slug": "kerala",
+        "location_verification_status": "verified"
+      },
+      "evidence": "Deterministic match in maintained India locations dataset v2.0.0 (\"Kochi\" -> Kochi, Kerala).",
+      "action": "auto_correct_eligible"
+    },
+    {
+      "jobId": "1bf8b0f4-e9c3-4e68-95c8-505a3e0e4ef9",
+      "title": "Revit RCC Detailer",
+      "original": {
+        "city": "Amritsar",
+        "state": "Maharashtra"
+      },
+      "proposed": {
+        "normalized_city": "Amritsar",
+        "normalized_city_slug": "amritsar",
+        "normalized_state": "Punjab",
+        "normalized_state_slug": "punjab",
+        "location_verification_status": "verified"
+      },
+      "evidence": "Deterministic match in maintained India locations dataset v2.0.0 (\"Amritsar\" -> Amritsar, Punjab).",
+      "action": "auto_correct_eligible"
+    },
+    {
+      "jobId": "ab5603f4-8b3b-4f14-be20-949a823b6ab2",
+      "title": "Revit Modeler (Architectural / Structural)",
+      "original": {
+        "city": "amritsar",
+        "state": "Maharashtra"
+      },
+      "proposed": {
+        "normalized_city": "Amritsar",
+        "normalized_city_slug": "amritsar",
+        "normalized_state": "Punjab",
+        "normalized_state_slug": "punjab",
+        "location_verification_status": "verified"
+      },
+      "evidence": "Deterministic match in maintained India locations dataset v2.0.0 (\"amritsar\" -> Amritsar, Punjab).",
+      "action": "auto_correct_eligible"
+    },
+    {
+      "jobId": "5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1",
+      "title": "PHE Design Engineer",
+      "original": {
+        "city": "Bangalore",
+        "state": "Karnataka"
+      },
+      "proposed": {
+        "normalized_city": "Bengaluru",
+        "normalized_city_slug": "bengaluru",
+        "normalized_state": "Karnataka",
+        "normalized_state_slug": "karnataka",
+        "location_verification_status": "verified"
+      },
+      "evidence": "Deterministic match in maintained India locations dataset v2.0.0 (\"Bangalore\" -> Bengaluru, Karnataka).",
+      "action": "auto_correct_eligible"
+    },
+    {
+      "jobId": "9d79641f-8e2b-4072-9c60-6abf75d607fc",
+      "title": "BIM Engineer",
+      "original": {
+        "city": "Ahmedabad",
+        "state": "Maharashtra"
+      },
+      "proposed": {
+        "normalized_city": "Ahmedabad",
+        "normalized_city_slug": "ahmedabad",
+        "normalized_state": "Gujarat",
+        "normalized_state_slug": "gujarat",
+        "location_verification_status": "verified"
+      },
+      "evidence": "Deterministic match in maintained India locations dataset v2.0.0 (\"Ahmedabad\" -> Ahmedabad, Gujarat).",
+      "action": "auto_correct_eligible"
+    }
+  ],
+  "salaryCorrections": [
+    {
+      "jobId": "a724ce21-13a7-41ac-97e7-673149e3d7f1",
+      "title": "BIM Modeler",
+      "original": {
+        "salary_min": 40000,
+        "salary_max": 60000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (40000 - 60000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1",
+      "title": "PHE Design Engineer",
+      "original": {
+        "salary_min": 8,
+        "salary_max": 13,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (8 - 13, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "640ddd18-bf6c-4776-892e-90f365cf2bb5",
+      "title": "Plumbing MEP modeler",
+      "original": {
+        "salary_min": 30000,
+        "salary_max": 35000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (30000 - 35000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "269ede54-abda-4a01-8a9b-cf04d08065e6",
+      "title": "MEP Modeler  Discipline : HVAC (Ventilation)",
+      "original": {
+        "salary_min": 35000,
+        "salary_max": 40000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (35000 - 40000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "cc20bb85-c9da-48f3-89f4-f49912117e4c",
+      "title": "Architect",
+      "original": {
+        "salary_min": 40000,
+        "salary_max": 60000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (40000 - 60000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "7532bfaf-4d6f-4b90-bd1b-36d1b075f94a",
+      "title": "Junior BIM Modeler",
+      "original": {
+        "salary_min": 20000,
+        "salary_max": 20000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (20000 - 20000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "9d79641f-8e2b-4072-9c60-6abf75d607fc",
+      "title": "BIM Engineer",
+      "original": {
+        "salary_min": 30000,
+        "salary_max": 35000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (30000 - 35000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "4e320573-1015-4f34-b845-75d32d53ad0a",
+      "title": "SketchUp Modeler",
+      "original": {
+        "salary_min": 30000,
+        "salary_max": 35000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (30000 - 35000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "845e66b5-c6d6-4672-ac52-c95106fe79b2",
+      "title": "Structural Engineer",
+      "original": {
+        "salary_min": 20000,
+        "salary_max": 25000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (20000 - 25000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    },
+    {
+      "jobId": "645709ce-07f0-44e3-8a96-72cd09926f66",
+      "title": "Structural Engineer",
+      "original": {
+        "salary_min": 2000,
+        "salary_max": 55000,
+        "salary_period": null
+      },
+      "proposed": {
+        "salary_verification_status": "ambiguous"
+      },
+      "evidence": "Original values (2000 - 55000, period=null) lack explicit deterministic unit evidence. Must omit from public display/schema until employer or admin verifies.",
+      "action": "queue_for_admin_review"
+    }
+  ],
+  "authenticityFlags": [
+    {
+      "jobId": "4e8eec2e-f5f3-4375-969b-5c064faf2779",
+      "title": "BIM Engineer Intern",
+      "status": "active",
+      "datePosted": "2026-11-20",
+      "freshnessExpiresAt": "2026-12-05",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "cc20bb85-c9da-48f3-89f4-f49912117e4c",
+      "title": "Architect",
+      "status": "active",
+      "datePosted": "2026-11-19",
+      "freshnessExpiresAt": "2026-12-04",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "7532bfaf-4d6f-4b90-bd1b-36d1b075f94a",
+      "title": "Junior BIM Modeler",
+      "status": "active",
+      "datePosted": "2026-11-18",
+      "freshnessExpiresAt": "2026-12-03",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "9d79641f-8e2b-4072-9c60-6abf75d607fc",
+      "title": "BIM Engineer",
+      "status": "active",
+      "datePosted": "2026-11-17",
+      "freshnessExpiresAt": "2026-12-02",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "4e320573-1015-4f34-b845-75d32d53ad0a",
+      "title": "SketchUp Modeler",
+      "status": "active",
+      "datePosted": "2026-11-17",
+      "freshnessExpiresAt": "2026-12-02",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "5f9fa7e0-1388-451f-88d4-ec71b2674870",
+      "title": "BIM Coordinator(MEPF)",
+      "status": "active",
+      "datePosted": "2026-11-17",
+      "freshnessExpiresAt": "2026-12-02",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "845e66b5-c6d6-4672-ac52-c95106fe79b2",
+      "title": "Structural Engineer",
+      "status": "active",
+      "datePosted": "2026-10-12",
+      "freshnessExpiresAt": "2026-12-04",
+      "isFlaggedTest": false,
+      "reasons": [
+        "past_platform_freshness_window"
+      ],
+      "action": "mark_expired_or_archive"
+    },
+    {
+      "jobId": "645709ce-07f0-44e3-8a96-72cd09926f66",
+      "title": "Structural Engineer",
+      "status": "active",
+      "datePosted": "2026-09-19",
+      "freshnessExpiresAt": "2026-11-18",
+      "isFlaggedTest": true,
+      "reasons": [
+        "gibberish_or_test_content",
+        "past_platform_freshness_window"
+      ],
+      "action": "queue_for_admin_removal"
+    }
+  ],
+  "roleFlags": [],
+  "employerFlags": [
+    {
+      "jobId": "a724ce21-13a7-41ac-97e7-673149e3d7f1",
+      "title": "BIM Modeler",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "1bf8b0f4-e9c3-4e68-95c8-505a3e0e4ef9",
+      "title": "Revit RCC Detailer",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "ab5603f4-8b3b-4f14-be20-949a823b6ab2",
+      "title": "Revit Modeler (Architectural / Structural)",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1",
+      "title": "PHE Design Engineer",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "640ddd18-bf6c-4776-892e-90f365cf2bb5",
+      "title": "Plumbing MEP modeler",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "269ede54-abda-4a01-8a9b-cf04d08065e6",
+      "title": "MEP Modeler  Discipline : HVAC (Ventilation)",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "4e8eec2e-f5f3-4375-969b-5c064faf2779",
+      "title": "BIM Engineer Intern",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "cc20bb85-c9da-48f3-89f4-f49912117e4c",
+      "title": "Architect",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "7532bfaf-4d6f-4b90-bd1b-36d1b075f94a",
+      "title": "Junior BIM Modeler",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "9d79641f-8e2b-4072-9c60-6abf75d607fc",
+      "title": "BIM Engineer",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "4e320573-1015-4f34-b845-75d32d53ad0a",
+      "title": "SketchUp Modeler",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "5f9fa7e0-1388-451f-88d4-ec71b2674870",
+      "title": "BIM Coordinator(MEPF)",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "845e66b5-c6d6-4672-ac52-c95106fe79b2",
+      "title": "Structural Engineer",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    },
+    {
+      "jobId": "645709ce-07f0-44e3-8a96-72cd09926f66",
+      "title": "Structural Engineer",
+      "originalCompany": "Castallio Enterprise Partner",
+      "evidence": "companies table RLS blocked anonymous read; fixed via get_public_jobs_catalog() RPC after migration.",
+      "action": "resolved_by_public_catalog_rpc"
+    }
+  ],
+  "duplicatePairs": []
+}

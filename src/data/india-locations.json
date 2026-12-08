@@ -1,0 +1,563 @@
+{
+  "version": "2.0.0",
+  "updatedAt": "2026-12-08",
+  "country": {
+    "id": "in",
+    "code": "IN",
+    "name": "India",
+    "slug": "india"
+  },
+  "metroRegions": [
+    {
+      "id": "metro-mmr",
+      "name": "Mumbai Metropolitan Region (MMR)",
+      "slug": "mumbai-metropolitan-region",
+      "scopeLabel": "Metropolitan region scope: includes Mumbai, Navi Mumbai, Thane, Kalyan-Dombivli, Vasai-Virar, Mira-Bhayandar, and Panvel.",
+      "stateIds": ["in-mh"],
+      "citySlugs": ["mumbai", "navi-mumbai", "thane", "kalyan-dombivli", "vasai-virar", "mira-bhayandar", "panvel"],
+      "aliases": ["mmr", "mumbai metro", "mumbai metropolitan region", "greater mumbai region"]
+    },
+    {
+      "id": "metro-ncr",
+      "name": "Delhi NCR",
+      "slug": "delhi-ncr",
+      "scopeLabel": "Metropolitan region scope: includes New Delhi, Noida, Greater Noida, Gurugram, Faridabad, and Ghaziabad across Delhi, Haryana, and Uttar Pradesh.",
+      "stateIds": ["in-dl", "in-hr", "in-up"],
+      "citySlugs": ["new-delhi", "noida", "greater-noida", "gurugram", "faridabad", "ghaziabad"],
+      "aliases": ["ncr", "delhi ncr", "delhi-ncr", "national capital region", "delhi / ncr"]
+    },
+    {
+      "id": "metro-pune",
+      "name": "Pune Metropolitan Region",
+      "slug": "pune-metropolitan-region",
+      "scopeLabel": "Metropolitan region scope: includes Pune and Pimpri-Chinchwad.",
+      "stateIds": ["in-mh"],
+      "citySlugs": ["pune", "pimpri-chinchwad"],
+      "aliases": ["pmr", "pune metro", "pune metropolitan region"]
+    },
+    {
+      "id": "metro-tricity",
+      "name": "Chandigarh Tricity",
+      "slug": "chandigarh-tricity",
+      "scopeLabel": "Metropolitan region scope: includes Chandigarh, Mohali, and Panchkula.",
+      "stateIds": ["in-ch", "in-pb", "in-hr"],
+      "citySlugs": ["chandigarh", "mohali", "panchkula"],
+      "aliases": ["tricity", "chandigarh tricity"]
+    }
+  ],
+  "states": [
+    {
+      "id": "in-ap",
+      "code": "AP",
+      "name": "Andhra Pradesh",
+      "slug": "andhra-pradesh",
+      "aliases": ["ap", "andhra"],
+      "cities": [
+        { "id": "in-ap-visakhapatnam", "name": "Visakhapatnam", "slug": "visakhapatnam", "aliases": ["vizag", "vishakhapatnam"] },
+        { "id": "in-ap-vijayawada", "name": "Vijayawada", "slug": "vijayawada", "aliases": ["bezawada"] },
+        { "id": "in-ap-guntur", "name": "Guntur", "slug": "guntur", "aliases": [] },
+        { "id": "in-ap-nellore", "name": "Nellore", "slug": "nellore", "aliases": [] },
+        { "id": "in-ap-kurnool", "name": "Kurnool", "slug": "kurnool", "aliases": [] },
+        { "id": "in-ap-rajahmundry", "name": "Rajahmundry", "slug": "rajahmundry", "aliases": ["rajamahendravaram"] },
+        { "id": "in-ap-tirupati", "name": "Tirupati", "slug": "tirupati", "aliases": [] },
+        { "id": "in-ap-kakinada", "name": "Kakinada", "slug": "kakinada", "aliases": [] },
+        { "id": "in-ap-kadapa", "name": "Kadapa", "slug": "kadapa", "aliases": ["cuddapah"] },
+        { "id": "in-ap-anantapur", "name": "Anantapur", "slug": "anantapur", "aliases": [] },
+        { "id": "in-ap-amaravati", "name": "Amaravati", "slug": "amaravati", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-ar",
+      "code": "AR",
+      "name": "Arunachal Pradesh",
+      "slug": "arunachal-pradesh",
+      "aliases": ["arunachal"],
+      "cities": [
+        { "id": "in-ar-itanagar", "name": "Itanagar", "slug": "itanagar", "aliases": [] },
+        { "id": "in-ar-naharlagun", "name": "Naharlagun", "slug": "naharlagun", "aliases": [] },
+        { "id": "in-ar-pasighat", "name": "Pasighat", "slug": "pasighat", "aliases": [] },
+        { "id": "in-ar-tawang", "name": "Tawang", "slug": "tawang", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-as",
+      "code": "AS",
+      "name": "Assam",
+      "slug": "assam",
+      "aliases": [],
+      "cities": [
+        { "id": "in-as-guwahati", "name": "Guwahati", "slug": "guwahati", "aliases": ["gauhati"] },
+        { "id": "in-as-silchar", "name": "Silchar", "slug": "silchar", "aliases": [] },
+        { "id": "in-as-dibrugarh", "name": "Dibrugarh", "slug": "dibrugarh", "aliases": [] },
+        { "id": "in-as-jorhat", "name": "Jorhat", "slug": "jorhat", "aliases": [] },
+        { "id": "in-as-tezpur", "name": "Tezpur", "slug": "tezpur", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-br",
+      "code": "BR",
+      "name": "Bihar",
+      "slug": "bihar",
+      "aliases": [],
+      "cities": [
+        { "id": "in-br-patna", "name": "Patna", "slug": "patna", "aliases": [] },
+        { "id": "in-br-gaya", "name": "Gaya", "slug": "gaya", "aliases": [] },
+        { "id": "in-br-bhagalpur", "name": "Bhagalpur", "slug": "bhagalpur", "aliases": [] },
+        { "id": "in-br-muzaffarpur", "name": "Muzaffarpur", "slug": "muzaffarpur", "aliases": [] },
+        { "id": "in-br-darbhanga", "name": "Darbhanga", "slug": "darbhanga", "aliases": [] },
+        { "id": "in-br-purnia", "name": "Purnia", "slug": "purnia", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-cg",
+      "code": "CG",
+      "name": "Chhattisgarh",
+      "slug": "chhattisgarh",
+      "aliases": ["chattisgarh"],
+      "cities": [
+        { "id": "in-cg-raipur", "name": "Raipur", "slug": "raipur", "aliases": ["naya raipur", "atal nagar"] },
+        { "id": "in-cg-bhilai", "name": "Bhilai", "slug": "bhilai", "aliases": [] },
+        { "id": "in-cg-bilaspur", "name": "Bilaspur", "slug": "bilaspur", "aliases": [], "ambiguousWithoutState": true },
+        { "id": "in-cg-korba", "name": "Korba", "slug": "korba", "aliases": [] },
+        { "id": "in-cg-durg", "name": "Durg", "slug": "durg", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-ga",
+      "code": "GA",
+      "name": "Goa",
+      "slug": "goa",
+      "aliases": [],
+      "cities": [
+        { "id": "in-ga-panaji", "name": "Panaji", "slug": "panaji", "aliases": ["panjim"] },
+        { "id": "in-ga-margao", "name": "Margao", "slug": "margao", "aliases": ["madgaon"] },
+        { "id": "in-ga-vasco-da-gama", "name": "Vasco da Gama", "slug": "vasco-da-gama", "aliases": ["vasco"] },
+        { "id": "in-ga-mapusa", "name": "Mapusa", "slug": "mapusa", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-gj",
+      "code": "GJ",
+      "name": "Gujarat",
+      "slug": "gujarat",
+      "aliases": ["gj", "gujrat"],
+      "cities": [
+        { "id": "in-gj-ahmedabad", "name": "Ahmedabad", "slug": "ahmedabad", "aliases": ["ahmadabad", "amdavad"] },
+        { "id": "in-gj-surat", "name": "Surat", "slug": "surat", "aliases": [] },
+        { "id": "in-gj-vadodara", "name": "Vadodara", "slug": "vadodara", "aliases": ["baroda"] },
+        { "id": "in-gj-rajkot", "name": "Rajkot", "slug": "rajkot", "aliases": [] },
+        { "id": "in-gj-gandhinagar", "name": "Gandhinagar", "slug": "gandhinagar", "aliases": ["gift city"] },
+        { "id": "in-gj-bhavnagar", "name": "Bhavnagar", "slug": "bhavnagar", "aliases": [] },
+        { "id": "in-gj-jamnagar", "name": "Jamnagar", "slug": "jamnagar", "aliases": [] },
+        { "id": "in-gj-anand", "name": "Anand", "slug": "anand", "aliases": [] },
+        { "id": "in-gj-bharuch", "name": "Bharuch", "slug": "bharuch", "aliases": [] },
+        { "id": "in-gj-vapi", "name": "Vapi", "slug": "vapi", "aliases": [] },
+        { "id": "in-gj-ankleshwar", "name": "Ankleshwar", "slug": "ankleshwar", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-hr",
+      "code": "HR",
+      "name": "Haryana",
+      "slug": "haryana",
+      "aliases": ["hr"],
+      "cities": [
+        { "id": "in-hr-gurugram", "name": "Gurugram", "slug": "gurugram", "aliases": ["gurgaon"] },
+        { "id": "in-hr-faridabad", "name": "Faridabad", "slug": "faridabad", "aliases": [] },
+        { "id": "in-hr-panchkula", "name": "Panchkula", "slug": "panchkula", "aliases": [] },
+        { "id": "in-hr-panipat", "name": "Panipat", "slug": "panipat", "aliases": [] },
+        { "id": "in-hr-ambala", "name": "Ambala", "slug": "ambala", "aliases": [] },
+        { "id": "in-hr-karnal", "name": "Karnal", "slug": "karnal", "aliases": [] },
+        { "id": "in-hr-hisar", "name": "Hisar", "slug": "hisar", "aliases": [] },
+        { "id": "in-hr-rohtak", "name": "Rohtak", "slug": "rohtak", "aliases": [] },
+        { "id": "in-hr-sonipat", "name": "Sonipat", "slug": "sonipat", "aliases": ["sonepat"] },
+        { "id": "in-hr-manesar", "name": "Manesar", "slug": "manesar", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-hp",
+      "code": "HP",
+      "name": "Himachal Pradesh",
+      "slug": "himachal-pradesh",
+      "aliases": ["hp", "himachal"],
+      "cities": [
+        { "id": "in-hp-shimla", "name": "Shimla", "slug": "shimla", "aliases": ["simla"] },
+        { "id": "in-hp-solan", "name": "Solan", "slug": "solan", "aliases": [] },
+        { "id": "in-hp-dharamshala", "name": "Dharamshala", "slug": "dharamshala", "aliases": ["dharamsala"] },
+        { "id": "in-hp-mandi", "name": "Mandi", "slug": "mandi", "aliases": [] },
+        { "id": "in-hp-baddi", "name": "Baddi", "slug": "baddi", "aliases": [] },
+        { "id": "in-hp-bilaspur", "name": "Bilaspur", "slug": "bilaspur", "aliases": [], "ambiguousWithoutState": true }
+      ]
+    },
+    {
+      "id": "in-jh",
+      "code": "JH",
+      "name": "Jharkhand",
+      "slug": "jharkhand",
+      "aliases": [],
+      "cities": [
+        { "id": "in-jh-ranchi", "name": "Ranchi", "slug": "ranchi", "aliases": [] },
+        { "id": "in-jh-jamshedpur", "name": "Jamshedpur", "slug": "jamshedpur", "aliases": ["tatanagar"] },
+        { "id": "in-jh-dhanbad", "name": "Dhanbad", "slug": "dhanbad", "aliases": [] },
+        { "id": "in-jh-bokaro", "name": "Bokaro Steel City", "slug": "bokaro-steel-city", "aliases": ["bokaro"] }
+      ]
+    },
+    {
+      "id": "in-ka",
+      "code": "KA",
+      "name": "Karnataka",
+      "slug": "karnataka",
+      "aliases": ["ka"],
+      "cities": [
+        { "id": "in-ka-bengaluru", "name": "Bengaluru", "slug": "bengaluru", "aliases": ["bangalore", "blr", "bengaluru urban", "bengaluru rural"] },
+        { "id": "in-ka-mysuru", "name": "Mysuru", "slug": "mysuru", "aliases": ["mysore"] },
+        { "id": "in-ka-mangaluru", "name": "Mangaluru", "slug": "mangaluru", "aliases": ["mangalore"] },
+        { "id": "in-ka-hubballi", "name": "Hubballi", "slug": "hubballi", "aliases": ["hubli", "hubballi-dharwad", "dharwad"] },
+        { "id": "in-ka-belagavi", "name": "Belagavi", "slug": "belagavi", "aliases": ["belgaum"] },
+        { "id": "in-ka-kalaburagi", "name": "Kalaburagi", "slug": "kalaburagi", "aliases": ["gulbarga"] },
+        { "id": "in-ka-davanagere", "name": "Davanagere", "slug": "davanagere", "aliases": [] },
+        { "id": "in-ka-ballari", "name": "Ballari", "slug": "ballari", "aliases": ["bellary"] },
+        { "id": "in-ka-shivamogga", "name": "Shivamogga", "slug": "shivamogga", "aliases": ["shimoga"] },
+        { "id": "in-ka-udupi", "name": "Udupi", "slug": "udupi", "aliases": ["manipal"] }
+      ]
+    },
+    {
+      "id": "in-kl",
+      "code": "KL",
+      "name": "Kerala",
+      "slug": "kerala",
+      "aliases": ["kl"],
+      "cities": [
+        { "id": "in-kl-kochi", "name": "Kochi", "slug": "kochi", "aliases": ["cochin", "ernakulam", "kakkanad"] },
+        { "id": "in-kl-thiruvananthapuram", "name": "Thiruvananthapuram", "slug": "thiruvananthapuram", "aliases": ["trivandrum"] },
+        { "id": "in-kl-kozhikode", "name": "Kozhikode", "slug": "kozhikode", "aliases": ["calicut"] },
+        { "id": "in-kl-thrissur", "name": "Thrissur", "slug": "thrissur", "aliases": ["trichur"] },
+        { "id": "in-kl-kollam", "name": "Kollam", "slug": "kollam", "aliases": ["quilon"] },
+        { "id": "in-kl-kannur", "name": "Kannur", "slug": "kannur", "aliases": ["cannanore"] },
+        { "id": "in-kl-kottayam", "name": "Kottayam", "slug": "kottayam", "aliases": [] },
+        { "id": "in-kl-palakkad", "name": "Palakkad", "slug": "palakkad", "aliases": ["palghat"] },
+        { "id": "in-kl-alappuzha", "name": "Alappuzha", "slug": "alappuzha", "aliases": ["alleppey"] },
+        { "id": "in-kl-malappuram", "name": "Malappuram", "slug": "malappuram", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-mp",
+      "code": "MP",
+      "name": "Madhya Pradesh",
+      "slug": "madhya-pradesh",
+      "aliases": ["mp"],
+      "cities": [
+        { "id": "in-mp-indore", "name": "Indore", "slug": "indore", "aliases": [] },
+        { "id": "in-mp-bhopal", "name": "Bhopal", "slug": "bhopal", "aliases": [] },
+        { "id": "in-mp-jabalpur", "name": "Jabalpur", "slug": "jabalpur", "aliases": [] },
+        { "id": "in-mp-gwalior", "name": "Gwalior", "slug": "gwalior", "aliases": [] },
+        { "id": "in-mp-ujjain", "name": "Ujjain", "slug": "ujjain", "aliases": [] },
+        { "id": "in-mp-dewas", "name": "Dewas", "slug": "dewas", "aliases": [] },
+        { "id": "in-mp-rewa", "name": "Rewa", "slug": "rewa", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-mh",
+      "code": "MH",
+      "name": "Maharashtra",
+      "slug": "maharashtra",
+      "aliases": ["mh", "maharastra"],
+      "cities": [
+        { "id": "in-mh-mumbai", "name": "Mumbai", "slug": "mumbai", "aliases": ["bombay", "greater mumbai", "mumbai suburban", "andheri", "bandra", "bkc", "lower parel", "powai", "malad", "goregaon"] },
+        { "id": "in-mh-navi-mumbai", "name": "Navi Mumbai", "slug": "navi-mumbai", "aliases": ["new mumbai", "vashi", "belapur", "cbd belapur", "airoli", "kharghar", "turbhe", "mahape", "nerul"] },
+        { "id": "in-mh-thane", "name": "Thane", "slug": "thane", "aliases": ["thane west", "thane east"] },
+        { "id": "in-mh-pune", "name": "Pune", "slug": "pune", "aliases": ["poona", "hinjewadi", "baner", "kharadi", "wakad", "magarpatta", "hadapsar", "viman nagar"] },
+        { "id": "in-mh-pimpri-chinchwad", "name": "Pimpri-Chinchwad", "slug": "pimpri-chinchwad", "aliases": ["pcmc", "pimpri", "chinchwad"] },
+        { "id": "in-mh-nagpur", "name": "Nagpur", "slug": "nagpur", "aliases": [] },
+        { "id": "in-mh-nashik", "name": "Nashik", "slug": "nashik", "aliases": ["nasik"] },
+        { "id": "in-mh-chhatrapati-sambhajinagar", "name": "Chhatrapati Sambhajinagar", "slug": "chhatrapati-sambhajinagar", "aliases": ["aurangabad", "sambhajinagar"] },
+        { "id": "in-mh-kolhapur", "name": "Kolhapur", "slug": "kolhapur", "aliases": [] },
+        { "id": "in-mh-solapur", "name": "Solapur", "slug": "solapur", "aliases": [] },
+        { "id": "in-mh-amravati", "name": "Amravati", "slug": "amravati", "aliases": [] },
+        { "id": "in-mh-kalyan-dombivli", "name": "Kalyan-Dombivli", "slug": "kalyan-dombivli", "aliases": ["kalyan", "dombivli"] },
+        { "id": "in-mh-vasai-virar", "name": "Vasai-Virar", "slug": "vasai-virar", "aliases": ["vasai", "virar"] },
+        { "id": "in-mh-panvel", "name": "Panvel", "slug": "panvel", "aliases": [] },
+        { "id": "in-mh-satara", "name": "Satara", "slug": "satara", "aliases": [] },
+        { "id": "in-mh-sangli", "name": "Sangli", "slug": "sangli", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-mn",
+      "code": "MN",
+      "name": "Manipur",
+      "slug": "manipur",
+      "aliases": [],
+      "cities": [
+        { "id": "in-mn-imphal", "name": "Imphal", "slug": "imphal", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-ml",
+      "code": "ML",
+      "name": "Meghalaya",
+      "slug": "meghalaya",
+      "aliases": [],
+      "cities": [
+        { "id": "in-ml-shillong", "name": "Shillong", "slug": "shillong", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-mz",
+      "code": "MZ",
+      "name": "Mizoram",
+      "slug": "mizoram",
+      "aliases": [],
+      "cities": [
+        { "id": "in-mz-aizawl", "name": "Aizawl", "slug": "aizawl", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-nl",
+      "code": "NL",
+      "name": "Nagaland",
+      "slug": "nagaland",
+      "aliases": [],
+      "cities": [
+        { "id": "in-nl-kohima", "name": "Kohima", "slug": "kohima", "aliases": [] },
+        { "id": "in-nl-dimapur", "name": "Dimapur", "slug": "dimapur", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-od",
+      "code": "OD",
+      "name": "Odisha",
+      "slug": "odisha",
+      "aliases": ["orissa"],
+      "cities": [
+        { "id": "in-od-bhubaneswar", "name": "Bhubaneswar", "slug": "bhubaneswar", "aliases": ["bhubaneshwar"] },
+        { "id": "in-od-cuttack", "name": "Cuttack", "slug": "cuttack", "aliases": [] },
+        { "id": "in-od-rourkela", "name": "Rourkela", "slug": "rourkela", "aliases": [] },
+        { "id": "in-od-berhampur", "name": "Berhampur", "slug": "berhampur", "aliases": ["brahmapur"] },
+        { "id": "in-od-sambalpur", "name": "Sambalpur", "slug": "sambalpur", "aliases": [] },
+        { "id": "in-od-puri", "name": "Puri", "slug": "puri", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-pb",
+      "code": "PB",
+      "name": "Punjab",
+      "slug": "punjab",
+      "aliases": ["pb"],
+      "cities": [
+        { "id": "in-pb-amritsar", "name": "Amritsar", "slug": "amritsar", "aliases": [] },
+        { "id": "in-pb-ludhiana", "name": "Ludhiana", "slug": "ludhiana", "aliases": [] },
+        { "id": "in-pb-jalandhar", "name": "Jalandhar", "slug": "jalandhar", "aliases": [] },
+        { "id": "in-pb-mohali", "name": "Mohali", "slug": "mohali", "aliases": ["sahibzada ajit singh nagar", "sas nagar"] },
+        { "id": "in-pb-patiala", "name": "Patiala", "slug": "patiala", "aliases": [] },
+        { "id": "in-pb-bathinda", "name": "Bathinda", "slug": "bathinda", "aliases": ["bhatinda"] },
+        { "id": "in-pb-zirakpur", "name": "Zirakpur", "slug": "zirakpur", "aliases": [] },
+        { "id": "in-pb-pathankot", "name": "Pathankot", "slug": "pathankot", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-rj",
+      "code": "RJ",
+      "name": "Rajasthan",
+      "slug": "rajasthan",
+      "aliases": ["rj"],
+      "cities": [
+        { "id": "in-rj-jaipur", "name": "Jaipur", "slug": "jaipur", "aliases": [] },
+        { "id": "in-rj-jodhpur", "name": "Jodhpur", "slug": "jodhpur", "aliases": [] },
+        { "id": "in-rj-udaipur", "name": "Udaipur", "slug": "udaipur", "aliases": [] },
+        { "id": "in-rj-kota", "name": "Kota", "slug": "kota", "aliases": [] },
+        { "id": "in-rj-ajmer", "name": "Ajmer", "slug": "ajmer", "aliases": [] },
+        { "id": "in-rj-bikaner", "name": "Bikaner", "slug": "bikaner", "aliases": [] },
+        { "id": "in-rj-alwar", "name": "Alwar", "slug": "alwar", "aliases": ["bhiwadi"] }
+      ]
+    },
+    {
+      "id": "in-sk",
+      "code": "SK",
+      "name": "Sikkim",
+      "slug": "sikkim",
+      "aliases": [],
+      "cities": [
+        { "id": "in-sk-gangtok", "name": "Gangtok", "slug": "gangtok", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-tn",
+      "code": "TN",
+      "name": "Tamil Nadu",
+      "slug": "tamil-nadu",
+      "aliases": ["tn", "tamilnadu"],
+      "cities": [
+        { "id": "in-tn-chennai", "name": "Chennai", "slug": "chennai", "aliases": ["madras", "omr", "guindy", "tambaram"] },
+        { "id": "in-tn-coimbatore", "name": "Coimbatore", "slug": "coimbatore", "aliases": ["kovai"] },
+        { "id": "in-tn-madurai", "name": "Madurai", "slug": "madurai", "aliases": [] },
+        { "id": "in-tn-tiruchirappalli", "name": "Tiruchirappalli", "slug": "tiruchirappalli", "aliases": ["trichy", "tiruchy"] },
+        { "id": "in-tn-salem", "name": "Salem", "slug": "salem", "aliases": [] },
+        { "id": "in-tn-tiruppur", "name": "Tiruppur", "slug": "tiruppur", "aliases": ["tirupur"] },
+        { "id": "in-tn-erode", "name": "Erode", "slug": "erode", "aliases": [] },
+        { "id": "in-tn-vellore", "name": "Vellore", "slug": "vellore", "aliases": [] },
+        { "id": "in-tn-hosur", "name": "Hosur", "slug": "hosur", "aliases": [] },
+        { "id": "in-tn-tirunelveli", "name": "Tirunelveli", "slug": "tirunelveli", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-tg",
+      "code": "TG",
+      "name": "Telangana",
+      "slug": "telangana",
+      "aliases": ["ts", "tg", "telengana"],
+      "cities": [
+        { "id": "in-tg-hyderabad", "name": "Hyderabad", "slug": "hyderabad", "aliases": ["hyd", "hitec city", "gachibowli", "madhapur", "banjara hills", "jubilee hills", "secunderabad"] },
+        { "id": "in-tg-warangal", "name": "Warangal", "slug": "warangal", "aliases": [] },
+        { "id": "in-tg-nizamabad", "name": "Nizamabad", "slug": "nizamabad", "aliases": [] },
+        { "id": "in-tg-karimnagar", "name": "Karimnagar", "slug": "karimnagar", "aliases": [] },
+        { "id": "in-tg-khammam", "name": "Khammam", "slug": "khammam", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-tr",
+      "code": "TR",
+      "name": "Tripura",
+      "slug": "tripura",
+      "aliases": [],
+      "cities": [
+        { "id": "in-tr-agartala", "name": "Agartala", "slug": "agartala", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-up",
+      "code": "UP",
+      "name": "Uttar Pradesh",
+      "slug": "uttar-pradesh",
+      "aliases": ["up"],
+      "cities": [
+        { "id": "in-up-noida", "name": "Noida", "slug": "noida", "aliases": ["noida extension", "sector 62 noida"] },
+        { "id": "in-up-greater-noida", "name": "Greater Noida", "slug": "greater-noida", "aliases": ["greater noida west", "gnoida"] },
+        { "id": "in-up-ghaziabad", "name": "Ghaziabad", "slug": "ghaziabad", "aliases": ["indirapuram"] },
+        { "id": "in-up-lucknow", "name": "Lucknow", "slug": "lucknow", "aliases": [] },
+        { "id": "in-up-kanpur", "name": "Kanpur", "slug": "kanpur", "aliases": [] },
+        { "id": "in-up-agra", "name": "Agra", "slug": "agra", "aliases": [] },
+        { "id": "in-up-varanasi", "name": "Varanasi", "slug": "varanasi", "aliases": ["banaras", "benares"] },
+        { "id": "in-up-prayagraj", "name": "Prayagraj", "slug": "prayagraj", "aliases": ["allahabad"] },
+        { "id": "in-up-meerut", "name": "Meerut", "slug": "meerut", "aliases": [] },
+        { "id": "in-up-bareilly", "name": "Bareilly", "slug": "bareilly", "aliases": [] },
+        { "id": "in-up-aligarh", "name": "Aligarh", "slug": "aligarh", "aliases": [] },
+        { "id": "in-up-gorakhpur", "name": "Gorakhpur", "slug": "gorakhpur", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-uk",
+      "code": "UK",
+      "name": "Uttarakhand",
+      "slug": "uttarakhand",
+      "aliases": ["uttaranchal"],
+      "cities": [
+        { "id": "in-uk-dehradun", "name": "Dehradun", "slug": "dehradun", "aliases": [] },
+        { "id": "in-uk-haridwar", "name": "Haridwar", "slug": "haridwar", "aliases": [] },
+        { "id": "in-uk-roorkee", "name": "Roorkee", "slug": "roorkee", "aliases": [] },
+        { "id": "in-uk-haldwani", "name": "Haldwani", "slug": "haldwani", "aliases": [] },
+        { "id": "in-uk-rudrapur", "name": "Rudrapur", "slug": "rudrapur", "aliases": [] },
+        { "id": "in-uk-rishikesh", "name": "Rishikesh", "slug": "rishikesh", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-wb",
+      "code": "WB",
+      "name": "West Bengal",
+      "slug": "west-bengal",
+      "aliases": ["wb"],
+      "cities": [
+        { "id": "in-wb-kolkata", "name": "Kolkata", "slug": "kolkata", "aliases": ["calcutta", "salt lake", "new town kolkata", "rajarhat"] },
+        { "id": "in-wb-howrah", "name": "Howrah", "slug": "howrah", "aliases": [] },
+        { "id": "in-wb-durgapur", "name": "Durgapur", "slug": "durgapur", "aliases": [] },
+        { "id": "in-wb-siliguri", "name": "Siliguri", "slug": "siliguri", "aliases": [] },
+        { "id": "in-wb-asansol", "name": "Asansol", "slug": "asansol", "aliases": [] },
+        { "id": "in-wb-haldia", "name": "Haldia", "slug": "haldia", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-dl",
+      "code": "DL",
+      "name": "Delhi",
+      "slug": "delhi",
+      "aliases": ["dl", "nct of delhi", "new delhi"],
+      "cities": [
+        { "id": "in-dl-new-delhi", "name": "New Delhi", "slug": "new-delhi", "aliases": ["delhi", "dwarka", "saket", "okhla", "rohini", "janakpuri", "nehru place", "connaught place", "south delhi", "east delhi", "west delhi", "north delhi"] }
+      ]
+    },
+    {
+      "id": "in-jk",
+      "code": "JK",
+      "name": "Jammu and Kashmir",
+      "slug": "jammu-and-kashmir",
+      "aliases": ["j&k", "jammu & kashmir"],
+      "cities": [
+        { "id": "in-jk-srinagar", "name": "Srinagar", "slug": "srinagar", "aliases": [] },
+        { "id": "in-jk-jammu", "name": "Jammu", "slug": "jammu", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-la",
+      "code": "LA",
+      "name": "Ladakh",
+      "slug": "ladakh",
+      "aliases": [],
+      "cities": [
+        { "id": "in-la-leh", "name": "Leh", "slug": "leh", "aliases": [] },
+        { "id": "in-la-kargil", "name": "Kargil", "slug": "kargil", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-ch",
+      "code": "CH",
+      "name": "Chandigarh",
+      "slug": "chandigarh",
+      "aliases": [],
+      "cities": [
+        { "id": "in-ch-chandigarh", "name": "Chandigarh", "slug": "chandigarh", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-py",
+      "code": "PY",
+      "name": "Puducherry",
+      "slug": "puducherry",
+      "aliases": ["pondicherry"],
+      "cities": [
+        { "id": "in-py-puducherry", "name": "Puducherry", "slug": "puducherry", "aliases": ["pondicherry"] },
+        { "id": "in-py-karaikal", "name": "Karaikal", "slug": "karaikal", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-an",
+      "code": "AN",
+      "name": "Andaman and Nicobar Islands",
+      "slug": "andaman-and-nicobar-islands",
+      "aliases": ["andaman"],
+      "cities": [
+        { "id": "in-an-port-blair", "name": "Port Blair", "slug": "port-blair", "aliases": ["sri vijaya puram"] }
+      ]
+    },
+    {
+      "id": "in-dn",
+      "code": "DN",
+      "name": "Dadra and Nagar Haveli and Daman and Diu",
+      "slug": "dadra-and-nagar-haveli-and-daman-and-diu",
+      "aliases": ["daman and diu", "dadra and nagar haveli"],
+      "cities": [
+        { "id": "in-dn-daman", "name": "Daman", "slug": "daman", "aliases": [] },
+        { "id": "in-dn-silvassa", "name": "Silvassa", "slug": "silvassa", "aliases": [] },
+        { "id": "in-dn-diu", "name": "Diu", "slug": "diu", "aliases": [] }
+      ]
+    },
+    {
+      "id": "in-ld",
+      "code": "LD",
+      "name": "Lakshadweep",
+      "slug": "lakshadweep",
+      "aliases": [],
+      "cities": [
+        { "id": "in-ld-kavaratti", "name": "Kavaratti", "slug": "kavaratti", "aliases": [] }
+      ]
+    }
+  ]
+}

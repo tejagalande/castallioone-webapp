@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { notifyEvent } from '../lib/webPush'
 import { computeStudentRowCompleteness, resolveValidResumeUrl, recoverResumeUrlFromStorage } from '../lib/talentService'
+import { normalizeSalary } from '../lib/normalization'
 
 export interface RecommendedJob {
   id: string
@@ -89,33 +90,20 @@ export interface UseTalentDashboardReturn {
 }
 
 /**
- * Formats salary into Indian Rupee LPA format (e.g. ₹12 - 18 LPA or ₹8.5 LPA)
+ * Formats salary strictly via the shared normalizer — omits unverified/ambiguous values.
  */
-export function formatIndianSalary(min?: number | null, max?: number | null): string | undefined {
-  if (!min && !max) return undefined
-
-  const toLPA = (val: number): string => {
-    if (val >= 100000) {
-      const lpa = val / 100000
-      return `₹${Number.isInteger(lpa) ? lpa : lpa.toFixed(1)} LPA`
-    }
-    return `₹${val.toLocaleString('en-IN')}`
-  }
-
-  if (min && max) {
-    if (min >= 100000 && max >= 100000) {
-      const minLpa = min / 100000
-      const maxLpa = max / 100000
-      const minStr = Number.isInteger(minLpa) ? minLpa : minLpa.toFixed(1)
-      const maxStr = Number.isInteger(maxLpa) ? maxLpa : maxLpa.toFixed(1)
-      return `₹${minStr} - ${maxStr} LPA`
-    }
-    return `₹${min.toLocaleString('en-IN')} - ₹${max.toLocaleString('en-IN')}`
-  }
-
-  if (min) return `From ${toLPA(min)}`
-  if (max) return `Up to ${toLPA(max)}`
-  return undefined
+export function formatIndianSalary(
+  min?: number | null,
+  max?: number | null,
+  period?: string | null
+): string | undefined {
+  const result = normalizeSalary({
+    salaryMin: min ?? null,
+    salaryMax: max ?? null,
+    salaryPeriod: period ?? null,
+    currency: 'INR',
+  })
+  return result.publicDisplay ?? undefined
 }
 
 /**
@@ -251,7 +239,7 @@ function extractSkillTags(techReqs?: string, category?: string, fallbackSkills?:
     }
   }
 
-  return found.length > 0 ? found : ['Revit', 'Navisworks', 'AutoCAD']
+  return found
 }
 
 function formatRelativeTime(dateStr: string): string {

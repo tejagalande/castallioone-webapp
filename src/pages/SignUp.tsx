@@ -227,13 +227,12 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
           </div>
 
           <h1 className="sidebar-heading">
-            <span className="headline-highlight">Hire</span> the World's Best Architect, Engineering and Construction Talent
+            <span className="headline-highlight">Architecture,</span> Engineering &amp; Construction Careers
           </h1>
 
           <p className="sidebar-description">
-            Join <strong className="subtitle-metric">50,000+</strong> companies hiring from a pool of{' '}
-            <strong className="subtitle-metric">100,000+</strong> Architects, Civil, Mechanical and Electrical Engineers.{' '}
-            <span className="subtitle-ai">Our AI</span> finds the right match across the globe, faster and smarter.
+            Build your professional profile or publish structured requisitions across Civil,
+            Architecture, Interior Design, Mechanical, Electrical, MEP, Project Management, and BIM.
           </p>
         </div>
 

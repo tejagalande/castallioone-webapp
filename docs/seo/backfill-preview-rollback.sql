@@ -1,0 +1,23 @@
+-- Rollback Script for Batch: backfill_20261208
+BEGIN;
+UPDATE public.create_job_post SET normalized_city = NULL, normalized_city_slug = NULL, normalized_state = NULL, normalized_state_slug = NULL, location_verification_status = 'pending_review' WHERE id = 'a724ce21-13a7-41ac-97e7-673149e3d7f1';
+UPDATE public.job_data_correction_audit SET status = 'reverted', reverted_at = now() WHERE job_id = 'a724ce21-13a7-41ac-97e7-673149e3d7f1' AND batch_id = 'backfill_20261208' AND field_name = 'location';
+UPDATE public.create_job_post SET normalized_city = NULL, normalized_city_slug = NULL, normalized_state = NULL, normalized_state_slug = NULL, location_verification_status = 'pending_review' WHERE id = '1bf8b0f4-e9c3-4e68-95c8-505a3e0e4ef9';
+UPDATE public.job_data_correction_audit SET status = 'reverted', reverted_at = now() WHERE job_id = '1bf8b0f4-e9c3-4e68-95c8-505a3e0e4ef9' AND batch_id = 'backfill_20261208' AND field_name = 'location';
+UPDATE public.create_job_post SET normalized_city = NULL, normalized_city_slug = NULL, normalized_state = NULL, normalized_state_slug = NULL, location_verification_status = 'pending_review' WHERE id = 'ab5603f4-8b3b-4f14-be20-949a823b6ab2';
+UPDATE public.job_data_correction_audit SET status = 'reverted', reverted_at = now() WHERE job_id = 'ab5603f4-8b3b-4f14-be20-949a823b6ab2' AND batch_id = 'backfill_20261208' AND field_name = 'location';
+UPDATE public.create_job_post SET normalized_city = NULL, normalized_city_slug = NULL, normalized_state = NULL, normalized_state_slug = NULL, location_verification_status = 'pending_review' WHERE id = '5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1';
+UPDATE public.job_data_correction_audit SET status = 'reverted', reverted_at = now() WHERE job_id = '5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1' AND batch_id = 'backfill_20261208' AND field_name = 'location';
+UPDATE public.create_job_post SET normalized_city = NULL, normalized_city_slug = NULL, normalized_state = NULL, normalized_state_slug = NULL, location_verification_status = 'pending_review' WHERE id = '9d79641f-8e2b-4072-9c60-6abf75d607fc';
+UPDATE public.job_data_correction_audit SET status = 'reverted', reverted_at = now() WHERE job_id = '9d79641f-8e2b-4072-9c60-6abf75d607fc' AND batch_id = 'backfill_20261208' AND field_name = 'location';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = 'a724ce21-13a7-41ac-97e7-673149e3d7f1';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '5ecf15fc-9b8d-4456-ac6e-8ced8589b8f1';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '640ddd18-bf6c-4776-892e-90f365cf2bb5';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '269ede54-abda-4a01-8a9b-cf04d08065e6';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = 'cc20bb85-c9da-48f3-89f4-f49912117e4c';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '7532bfaf-4d6f-4b90-bd1b-36d1b075f94a';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '9d79641f-8e2b-4072-9c60-6abf75d607fc';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '4e320573-1015-4f34-b845-75d32d53ad0a';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '845e66b5-c6d6-4672-ac52-c95106fe79b2';
+UPDATE public.create_job_post SET salary_verification_status = 'pending_review' WHERE id = '645709ce-07f0-44e3-8a96-72cd09926f66';
+COMMIT;

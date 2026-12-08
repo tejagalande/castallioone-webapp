@@ -1,13 +1,40 @@
-# ── Hostinger / Apache / LiteSpeed SPA Rewrite ──
+# ── Castallio One — Hostinger / Apache / LiteSpeed Rules ──
+<IfModule mod_mime.c>
+  AddType application/json .json
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # 1. Serve Android App Links verification file directly with NO redirects on apex or www
+  RewriteRule ^\.well-known/assetlinks\.json$ - [L]
+
+  # 2. Force canonical HTTPS + www host in a single hop
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} ^castallioone\.com$ [NC]
+  RewriteRule ^(.*)$ https://www.castallioone.com/$1 [R=301,L]
+
+  # 3. Explicit 410 Gone for historical numeric garbage paths
+  RewriteRule ^jobs/maharashtra/313(/.*)?$ - [G,L]
+
+  # 4. Single-hop 301 redirects for historically misclassified cities under Maharashtra
+  RewriteRule ^jobs/maharashtra/kochi/?(.*)$ /jobs/kerala/kochi/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/amritsar/?(.*)$ /jobs/punjab/amritsar/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/ahmedabad/?(.*)$ /jobs/gujarat/ahmedabad/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/vadodara/?(.*)$ /jobs/gujarat/vadodara/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/noida/?(.*)$ /jobs/uttar-pradesh/noida/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/greater-noida/?(.*)$ /jobs/uttar-pradesh/greater-noida/$1 [R=301,L]
+  RewriteRule ^jobs/maharashtra/nagpur-maharashtra/?(.*)$ /jobs/maharashtra/nagpur/$1 [R=301,L]
+
+  # 5. Canonicalize /resources/ alias to existing /blog/ in a single hop
+  RewriteRule ^resources/?$ /blog/ [R=301,L]
+  RewriteRule ^resources/(.+)$ /blog/$1 [R=301,L]
+
+  # 6. SPA fallback for non-static paths
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteCond %{REQUEST_FILENAME} !-l
   RewriteRule . /index.html [L]
 </IfModule>
-
-# Fallback error document to SPA root
-ErrorDocument 404 /index.html

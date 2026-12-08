@@ -1,4 +1,5 @@
 import { useState, useMemo, type FC } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { type RecommendedJob, type TalentProfileInfo } from './useTalentDashboard'
 import { getPaginationItems } from '../lib/pagination'
 import './FindJobs.css'
@@ -31,15 +32,21 @@ export const FindJobs: FC<FindJobsProps> = (props) => {
   const savedJobIds = props.savedJobIds ?? EMPTY_SET
   const appliedJobIds = props.appliedJobIds ?? EMPTY_SET
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('')
-  const [locationQuery, setLocationQuery] = useState('')
+  const [searchParams] = useSearchParams()
+  const initialJobParam = searchParams.get('job')
+  const initialQueryParam = searchParams.get('q') || ''
+  const initialCityParam = searchParams.get('city') || ''
+
+  // Search & Filter State (preserves public search & job context through sign-in)
+  const [searchQuery, setSearchQuery] = useState(initialQueryParam)
+  const [locationQuery, setLocationQuery] = useState(initialCityParam)
   const [workModeFilter, setWorkModeFilter] = useState<WorkModeFilter>('all')
   const [fitFilter, setFitFilter] = useState<FitFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('fit')
 
   // Selected job for right-hand dossier inspector
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  const effectiveSelectedJobId = selectedJobId ?? initialJobParam
 
   const getCompanyInitials = (name: string): string => {
     if (!name) return 'AEC'
@@ -122,12 +129,12 @@ export const FindJobs: FC<FindJobsProps> = (props) => {
       if (filteredJobs.length === 0) return null
       return filteredJobs[0]
     }
-    if (selectedJobId) {
-      const foundInFiltered = filteredJobs.find((j) => j.id === selectedJobId)
+    if (effectiveSelectedJobId) {
+      const foundInFiltered = filteredJobs.find((j) => j.id === effectiveSelectedJobId)
       if (foundInFiltered) return foundInFiltered
     }
     return paginatedJobs[0]
-  }, [filteredJobs, paginatedJobs, selectedJobId])
+  }, [filteredJobs, paginatedJobs, effectiveSelectedJobId])
 
   const isApplied = (id: string) => appliedJobIds.has(id)
   const isSaved = (id: string) => savedJobIds.has(id)
@@ -148,9 +155,9 @@ export const FindJobs: FC<FindJobsProps> = (props) => {
             {jobs.length} Active Positions
           </span>
         </div>
-        <h1 className="find-jobs-page-title">Find AEC & BIM Jobs</h1>
+        <h1 className="find-jobs-page-title">Find Architecture, Engineering &amp; Construction Jobs</h1>
         <p className="find-jobs-page-desc">
-          Browse real job openings from verified AEC practices, matched directly to your technical profile, software stack, and preferred work mode.
+          Browse active job openings across civil, architecture, interior design, mechanical, electrical, MEP, project management, and BIM.
         </p>
       </div>
 
@@ -493,12 +500,6 @@ export const FindJobs: FC<FindJobsProps> = (props) => {
                     <div className="inspector-title-meta">
                       <div className="company-verified-row">
                         <span className="company-name-text">{activeJob.company}</span>
-                        <span className="verified-badge" title="Verified AEC Practice">
-                          <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15" aria-hidden="true">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                          </svg>
-                          Verified Partner
-                        </span>
                       </div>
                       <h2 className="inspector-job-title">{activeJob.title}</h2>
                       <p className="inspector-location-text">
@@ -673,13 +674,12 @@ export const FindJobs: FC<FindJobsProps> = (props) => {
 
                 {/* ── About the Employer / Practice ── */}
                 <div className="inspector-section employer-info-box">
-                  <h3 className="section-title">About the Practice</h3>
+                  <h3 className="section-title">About the Employer</h3>
                   <div className="employer-card-inner">
                     <div className="employer-identity">
                       <strong>{activeJob.company}</strong>
-                      <span>{activeJob.location} • Verified AEC Network Partner</span>
+                      <span>{activeJob.location}</span>
                     </div>
-                    <span className="aec-verified-pill">ISO 19650 Active</span>
                   </div>
                 </div>
               </div>

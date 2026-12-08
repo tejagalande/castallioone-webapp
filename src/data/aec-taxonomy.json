@@ -1,0 +1,558 @@
+{
+  "version": "2.0.0",
+  "updatedAt": "2026-12-08",
+  "disciplines": [
+    {
+      "id": "disc_civil_structural",
+      "slug": "civil-engineering",
+      "name": "Civil & Structural Engineering",
+      "shortName": "Civil & Structural",
+      "navGroup": true,
+      "description": "Site execution, structural analysis and detailing, highways, bridges, geotechnical, water resources, land surveying, and infrastructure delivery."
+    },
+    {
+      "id": "disc_architecture",
+      "slug": "architecture",
+      "name": "Architecture & Urban Design",
+      "shortName": "Architecture",
+      "navGroup": true,
+      "description": "Concept and working drawings, architectural coordination, urban planning, landscape design, conservation, and building performance."
+    },
+    {
+      "id": "disc_interior_design",
+      "slug": "interior-design",
+      "name": "Interior Design & Fit-Out",
+      "shortName": "Interior Design",
+      "navGroup": true,
+      "description": "Spatial planning, residential/commercial/hospitality/workplace interiors, FF&E, joinery detailing, and fit-out site execution."
+    },
+    {
+      "id": "disc_mechanical",
+      "slug": "mechanical-engineering",
+      "name": "Mechanical Engineering",
+      "shortName": "Mechanical",
+      "navGroup": true,
+      "description": "HVAC design and commissioning, plumbing, fire protection, piping, plant layout, and mechanical building services."
+    },
+    {
+      "id": "disc_electrical",
+      "slug": "electrical-engineering",
+      "name": "Electrical Engineering",
+      "shortName": "Electrical",
+      "navGroup": true,
+      "description": "Power distribution, substations, LV/HV electrical design, ELV, fire alarm, building automation (BMS), instrumentation, and solar infrastructure."
+    },
+    {
+      "id": "disc_mep",
+      "slug": "mep-building-services",
+      "name": "MEP & Building Services",
+      "shortName": "MEP & Building Services",
+      "navGroup": true,
+      "description": "Integrated mechanical, electrical, plumbing, fire-fighting, and testing & commissioning roles across buildings and facilities."
+    },
+    {
+      "id": "disc_project_management",
+      "slug": "project-management",
+      "name": "Project & Construction Management",
+      "shortName": "Project & Construction Management",
+      "navGroup": true,
+      "description": "Construction project delivery, planning, scheduling, quantity surveying, estimation, contracts, tendering, procurement, and handover."
+    },
+    {
+      "id": "disc_bim_digital",
+      "slug": "bim-digital-delivery",
+      "name": "BIM, CAD, VDC & Digital Delivery",
+      "shortName": "BIM & Digital Delivery",
+      "navGroup": true,
+      "description": "BIM modelling, clash coordination, information management, VDC, CAD drafting, reality capture, and 4D/5D digital delivery."
+    },
+    {
+      "id": "disc_quality_safety",
+      "slug": "quality-safety-sustainability",
+      "name": "Quality, Safety & Sustainability",
+      "shortName": "Quality, Safety & Sustainability",
+      "navGroup": true,
+      "description": "QA/QC inspection, concrete and materials testing, construction HSE/EHS, fire and life safety, and green building sustainability."
+    }
+  ],
+  "seniorityLevels": [
+    { "id": "sen_intern", "name": "Intern", "slug": "intern", "patterns": ["\\bintern\\b", "\\binternship\\b"] },
+    { "id": "sen_trainee", "name": "Trainee", "slug": "trainee", "patterns": ["\\btrainee\\b", "\\bget\\b", "\\bgraduate engineer trainee\\b", "\\bapprentice\\b"] },
+    { "id": "sen_graduate", "name": "Graduate", "slug": "graduate", "patterns": ["\\bfresher\\b", "\\bgraduate\\b", "\\bentry[\\s-]level\\b"] },
+    { "id": "sen_junior", "name": "Junior", "slug": "junior", "patterns": ["\\bjunior\\b", "\\bjr\\.?\\b", "\\bassistant\\b", "\\basst\\.?\\b"] },
+    { "id": "sen_intermediate", "name": "Intermediate", "slug": "intermediate", "patterns": ["\\bmid[\\s-]level\\b", "\\bintermediate\\b", "\\bexecutive\\b"] },
+    { "id": "sen_senior", "name": "Senior", "slug": "senior", "patterns": ["\\bsenior\\b", "\\bsr\\.?\\b"] },
+    { "id": "sen_lead", "name": "Lead", "slug": "lead", "patterns": ["\\blead\\b", "\\bteam lead\\b", "\\bassociate\\b"] },
+    { "id": "sen_principal", "name": "Principal", "slug": "principal", "patterns": ["\\bprincipal\\b"] },
+    { "id": "sen_manager", "name": "Manager", "slug": "manager", "patterns": ["\\bdeputy manager\\b", "\\bmanager\\b"] },
+    { "id": "sen_head", "name": "Head", "slug": "head", "patterns": ["\\bhead of\\b", "\\bdepartment head\\b", "\\bvp\\b"] },
+    { "id": "sen_director", "name": "Director", "slug": "director", "patterns": ["\\bdirector\\b"] }
+  ],
+  "employmentTypes": [
+    { "id": "emp_full_time", "label": "Full-time", "schemaValue": "FULL_TIME", "aliases": ["full-time", "full time", "fulltime", "full_time", "permanent"] },
+    { "id": "emp_part_time", "label": "Part-time", "schemaValue": "PART_TIME", "aliases": ["part-time", "part time", "parttime", "part_time"] },
+    { "id": "emp_contract", "label": "Contract", "schemaValue": "CONTRACTOR", "aliases": ["contract", "contractor", "fixed-term", "fixed term", "project-based", "project based"] },
+    { "id": "emp_freelance", "label": "Freelance", "schemaValue": "CONTRACTOR", "aliases": ["freelance", "consultant"] },
+    { "id": "emp_internship", "label": "Internship", "schemaValue": "INTERN", "aliases": ["intern", "internship", "apprenticeship"] },
+    { "id": "emp_temporary", "label": "Temporary", "schemaValue": "TEMPORARY", "aliases": ["temporary", "temp"] }
+  ],
+  "workArrangements": [
+    { "id": "work_onsite", "label": "On-site", "aliases": ["on-site", "onsite", "on site", "work from office", "wfo", "office", "site-based", "site"] },
+    { "id": "work_hybrid", "label": "Hybrid", "aliases": ["hybrid"] },
+    { "id": "work_remote", "label": "Remote", "aliases": ["remote", "fully remote", "work from home", "wfh", "telecommute"] }
+  ],
+  "specializations": [
+    { "id": "spec_bim", "name": "BIM / Digital Delivery", "slug": "bim-digital-delivery", "keywords": ["bim", "revit", "navisworks", "vdc", "iso 19650", "bim 360", "acc", "lod 300", "lod 400", "lod 500"] },
+    { "id": "spec_hvac", "name": "HVAC", "slug": "hvac", "keywords": ["hvac", "chilled water", "ventilation", "ducting", "air conditioning", "vrf", "heat load"] },
+    { "id": "spec_plumbing_phe", "name": "Plumbing & Public Health Engineering", "slug": "plumbing-phe", "keywords": ["plumbing", "phe", "public health", "drainage", "water supply", "stp", "wtp"] },
+    { "id": "spec_fire_protection", "name": "Fire Protection & Life Safety", "slug": "fire-protection", "keywords": ["fire fighting", "firefighting", "fire protection", "sprinkler", "hydrant", "fire alarm", "life safety"] },
+    { "id": "spec_elv", "name": "ELV & Security Systems", "slug": "elv", "keywords": ["elv", "extra low voltage", "cctv", "access control", "pa system", "low current"] },
+    { "id": "spec_bms_building", "name": "Building Automation / BMS", "slug": "building-automation-bms", "keywords": ["building management system", "building automation", "bacnet", "ddc", "ibms"] },
+    { "id": "spec_rcc", "name": "RCC & Structural Detailing", "slug": "rcc-detailing", "keywords": ["rcc", "rebar", "reinforcement", "bar bending schedule", "bbs"] },
+    { "id": "spec_steel", "name": "Structural Steel & Tekla", "slug": "structural-steel", "keywords": ["steel detailing", "tekla", "structural steel", "peb", "connection design"] },
+    { "id": "spec_highways", "name": "Highways, Roads & Transport", "slug": "highways-transport", "keywords": ["highway", "expressway", "pavement", "road design", "civil 3d", "metro rail", "railway", "bridge", "tunnel"] },
+    { "id": "spec_fitout", "name": "Interior Fit-Out & Execution", "slug": "interior-fit-out", "keywords": ["fit-out", "fitout", "fit out", "turnkey interior", "joinery", "ff&e", "ffe"] },
+    { "id": "spec_solar_renewable", "name": "Solar & Renewable Infrastructure", "slug": "solar-renewable", "keywords": ["solar", "photovoltaic", "pv plant", "renewable energy", "ev charging"] },
+    { "id": "spec_sustainability", "name": "Green Building & Sustainability", "slug": "green-building-sustainability", "keywords": ["leed", "igbc", "griha", "green building", "energy modelling", "energy modeling", "sustainability"] }
+  ],
+  "projectContexts": [
+    { "id": "ctx_residential", "name": "Residential", "keywords": ["residential", "high-rise", "apartment", "villa", "township", "housing"] },
+    { "id": "ctx_commercial", "name": "Commercial", "keywords": ["commercial", "office building", "it park", "mall", "retail", "corporate office"] },
+    { "id": "ctx_infrastructure", "name": "Infrastructure", "keywords": ["infrastructure", "highway", "bridge", "metro", "airport", "port", "water supply", "tunnel", "railway"] },
+    { "id": "ctx_industrial", "name": "Industrial", "keywords": ["industrial", "factory", "warehouse", "plant", "refinery", "process piping", "manufacturing plant"] },
+    { "id": "ctx_healthcare", "name": "Healthcare", "keywords": ["hospital", "healthcare", "medical college", "clinic"] },
+    { "id": "ctx_hospitality", "name": "Hospitality", "keywords": ["hotel", "resort", "hospitality"] },
+    { "id": "ctx_datacentre", "name": "Data Centre", "keywords": ["data centre", "data center", "hyperscale", "mission critical"] },
+    { "id": "ctx_building_services", "name": "Building Services", "keywords": ["building services", "mep", "mepf", "hvac", "plumbing", "fire fighting", "elv"] },
+    { "id": "ctx_renewable", "name": "Renewable Energy & Utilities", "keywords": ["solar plant", "substation", "transmission", "water treatment", "wastewater", "utilities"] }
+  ],
+  "aecContextSignals": [
+    "construction", "building", "civil", "structural", "rcc", "steel structure", "architect", "architecture",
+    "interior", "fit-out", "fitout", "mep", "mepf", "hvac", "plumbing", "fire fighting", "fire protection",
+    "bim", "revit", "autocad", "navisworks", "tekla", "staad", "etabs", "civil 3d", "primavera", "boq",
+    "quantity survey", "gfc", "shop drawing", "site engineer", "site execution", "infrastructure", "highway",
+    "bridge", "tunnel", "metro", "geotechnical", "surveyor", "substation", "elv", "building automation",
+    "bacnet", "ddc", "ashrae", "ishrae", "nbc", "is code", "concrete", "formwork", "rebar", "piping",
+    "real estate", "turnkey", "joinery", "ff&e", "sketchup", "v-ray", "lumion", "enscape", "3ds max",
+    "contractor", "epc", "pmc", "tendering", "billing engineer", "planning engineer", "qa/qc", "hse"
+  ],
+  "nonAecExclusionRules": [
+    {
+      "id": "excl_it_architect",
+      "reason": "IT / Software / Cloud architecture role outside AEC scope",
+      "titlePatterns": [
+        "\\bsolutions?\\s+architect\\b",
+        "\\bsoftware\\s+architect\\b",
+        "\\bcloud\\s+architect\\b",
+        "\\benterprise\\s+architect\\b",
+        "\\bdata\\s+architect\\b",
+        "\\bsecurity\\s+architect\\b",
+        "\\bsystems?\\s+architect\\b",
+        "\\bplatform\\s+architect\\b",
+        "\\bnetwork\\s+architect\\b",
+        "\\bdevops\\s+architect\\b",
+        "\\bai\\s+architect\\b",
+        "\\bml\\s+architect\\b"
+      ],
+      "softwareSignals": ["aws", "azure", "gcp", "kubernetes", "microservices", "react", "node.js", "java", "golang", "salesforce", "sap", "terraform", "ci/cd", "rest api", "graphql", "scrum", "agile"]
+    },
+    {
+      "id": "excl_it_pm",
+      "reason": "Software / IT project management role outside AEC scope",
+      "titlePatterns": [
+        "\\bsoftware\\s+project\\s+manager\\b",
+        "\\bit\\s+project\\s+manager\\b",
+        "\\btechnical\\s+project\\s+manager\\b",
+        "\\bdigital\\s+project\\s+manager\\b",
+        "\\bscrum\\s+master\\b",
+        "\\bagile\\s+delivery\\s+manager\\b",
+        "\\bsaas\\s+project\\s+manager\\b"
+      ],
+      "softwareSignals": ["jira", "sprint", "scrum", "software release", "saas", "mobile app", "web application", "api", "agile"]
+    },
+    {
+      "id": "excl_battery_bms",
+      "reason": "Battery Management System (EV/Automotive/Firmware) role, not Building Management System",
+      "titlePatterns": ["\\bbattery\\s+management\\s+system\\b", "\\bbms\\s+firmware\\b", "\\bev\\s+bms\\b"],
+      "softwareSignals": ["lithium-ion", "li-ion", "cell balancing", "state of charge", "soc", "can bus", "autosar", "embedded c", "rtos", "ev battery", "powertrain", "battery pack"]
+    },
+    {
+      "id": "excl_unrelated_manufacturing",
+      "reason": "Unrelated consumer product / automotive / semiconductor role outside AEC scope",
+      "titlePatterns": ["\\bautomotive\\s+design\\b", "\\bvlsi\\b", "\\bembedded\\s+software\\b", "\\bfirmware\\s+engineer\\b"],
+      "softwareSignals": ["automotive", "powertrain", "injection molding", "consumer electronics", "pcb layout", "verilog", "embedded c"]
+    }
+  ],
+  "roles": [
+    {
+      "id": "role_bim_modeler",
+      "slug": "bim-modeler",
+      "name": "BIM Modeler",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": [],
+      "aliases": ["bim modeler", "bim modeller", "mepf bim modeler", "mepf bim modeller", "mep bim modeler", "mep bim modeller", "architectural bim modeler", "structural bim modeler", "plumbing bim modeler", "hvac bim modeler", "mep modeler", "mep modeller", "plumbing mep modeler", "bim architectural modeler", "bim moduler"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_bim_coordinator",
+      "slug": "bim-coordinator",
+      "name": "BIM Coordinator",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": [],
+      "aliases": ["bim coordinator", "mepf bim coordinator", "mep bim coordinator", "bim coordinator(mepf)", "bim coordinator (mepf)", "architectural bim coordinator", "structural bim coordinator"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_bim_manager",
+      "slug": "bim-manager",
+      "name": "BIM Manager",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": ["project-management"],
+      "aliases": ["bim manager", "bim lead", "bim information manager", "digital delivery manager", "vdc manager"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_bim_engineer",
+      "slug": "bim-engineer",
+      "name": "BIM Engineer",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": [],
+      "aliases": ["bim engineer", "vdc engineer", "structural bim engineer", "mep bim engineer", "electrical bim engineer", "civil bim engineer", "4d planning specialist", "5d bim specialist", "scan-to-bim specialist", "reality capture specialist"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_revit_modeler",
+      "slug": "revit-modeler",
+      "name": "Revit Modeler",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": [],
+      "aliases": ["revit modeler", "revit modeller", "revit technician", "revit detailer", "revit drafter"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_cad_technician",
+      "slug": "cad-technician",
+      "name": "CAD Technician",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": ["civil-engineering", "architecture"],
+      "aliases": ["cad technician", "cad draftsperson", "cad draftsman", "cad draughtsman", "autocad draftsman", "autocad draughtsman", "autocad operator", "civil 3d designer", "architectural draftsperson", "mechanical draftsperson", "electrical draftsperson", "interior draftsperson", "interior cad technician"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_tekla_detailer",
+      "slug": "tekla-detailer",
+      "name": "Tekla Detailer",
+      "primaryDiscipline": "bim-digital-delivery",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["tekla detailer", "tekla modeler", "tekla modeller", "tekla steel detailer", "steel detailer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_rcc_detailer",
+      "slug": "rcc-detailer",
+      "name": "RCC Detailer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": ["bim-digital-delivery"],
+      "aliases": ["rcc detailer", "revit rcc detailer", "rebar detailer", "structural detailer", "reinforcement detailer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_civil_engineer",
+      "slug": "civil-engineer",
+      "name": "Civil Engineer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["civil engineer", "civil design engineer", "civil project engineer", "construction engineer", "field engineer", "civil maintenance engineer", "repair and rehabilitation engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_site_engineer",
+      "slug": "site-engineer",
+      "name": "Site Engineer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": ["project-management"],
+      "aliases": ["site engineer", "civil site engineer", "construction site engineer", "site execution engineer", "site supervisor", "civil supervisor", "construction supervisor", "civil foreman"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_structural_engineer",
+      "slug": "structural-engineer",
+      "name": "Structural Engineer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["structural engineer", "structural design engineer", "structural analysis engineer", "bridge engineer", "bridge design engineer", "temporary works engineer", "formwork engineer", "falsework engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_highway_infrastructure_engineer",
+      "slug": "highway-engineer",
+      "name": "Highway & Infrastructure Engineer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["highway engineer", "highway design engineer", "road engineer", "pavement engineer", "infrastructure engineer", "transportation engineer", "traffic engineer", "railway engineer", "track engineer", "tunnel engineer", "airport civil engineer", "marine civil engineer", "port and harbour engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_geotechnical_water_engineer",
+      "slug": "geotechnical-engineer",
+      "name": "Geotechnical & Water Engineer",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["geotechnical engineer", "foundation engineer", "engineering geologist", "water resources engineer", "hydraulics engineer", "hydrology engineer", "drainage engineer", "water supply engineer", "wastewater engineer", "irrigation engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_land_surveyor",
+      "slug": "land-surveyor",
+      "name": "Land Surveyor",
+      "primaryDiscipline": "civil-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["land surveyor", "engineering surveyor", "survey engineer", "total station surveyor", "gis engineer", "gis analyst", "geomatics engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_quantity_surveyor",
+      "slug": "quantity-surveyor",
+      "name": "Quantity Surveyor",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["quantity surveyor", "qs engineer", "fit-out quantity surveyor", "cost consultant", "cost engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_estimation_billing_engineer",
+      "slug": "estimation-engineer",
+      "name": "Estimation & Billing Engineer",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["estimation engineer", "cost estimator", "estimator", "interior estimator", "billing engineer", "tendering engineer", "tender engineer", "mechanical estimation engineer", "electrical estimation engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_planning_engineer",
+      "slug": "planning-engineer",
+      "name": "Planning Engineer",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["planning engineer", "project controls engineer", "planning manager", "scheduling manager", "project controls manager", "primavera planner"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_contracts_procurement_engineer",
+      "slug": "contracts-engineer",
+      "name": "Contracts & Procurement Engineer",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["contracts engineer", "contracts manager", "contract manager", "contracts administrator", "procurement engineer", "procurement manager", "procurement specialist", "tendering manager", "materials engineer", "commercial manager"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_qa_qc_engineer",
+      "slug": "qa-qc-engineer",
+      "name": "QA/QC Engineer",
+      "primaryDiscipline": "quality-safety-sustainability",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["qa/qc engineer", "qa qc engineer", "civil qa/qc engineer", "mechanical qa/qc engineer", "electrical qa/qc engineer", "quality inspector", "quality manager", "materials testing engineer", "concrete technologist", "qaqc engineer"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_hse_engineer",
+      "slug": "hse-engineer",
+      "name": "HSE & Safety Engineer",
+      "primaryDiscipline": "quality-safety-sustainability",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["hse engineer", "hse officer", "hse manager", "ehs specialist", "safety engineer", "safety officer", "construction safety officer", "fire and life safety specialist"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_sustainability_consultant",
+      "slug": "sustainability-consultant",
+      "name": "Sustainability & Green Building Specialist",
+      "primaryDiscipline": "quality-safety-sustainability",
+      "secondaryDisciplines": ["architecture"],
+      "aliases": ["sustainability consultant", "green building consultant", "building performance analyst", "building performance specialist", "sustainable design specialist", "building energy modelling specialist", "building energy modeling specialist", "energy engineer"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_architect",
+      "slug": "architect",
+      "name": "Architect",
+      "primaryDiscipline": "architecture",
+      "secondaryDisciplines": [],
+      "aliases": ["architect", "project architect", "design architect", "executive architect", "site architect", "architectural designer", "architectural assistant", "architectural technologist", "architectural technician", "architectural coordinator", "bim architect", "conservation architect", "heritage conservation specialist", "computational designer", "parametric designer", "architectural specifications writer", "technical architect"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_landscape_urban_planner",
+      "slug": "urban-planner",
+      "name": "Landscape Architect & Urban Planner",
+      "primaryDiscipline": "architecture",
+      "secondaryDisciplines": [],
+      "aliases": ["landscape architect", "landscape designer", "urban designer", "urban planner", "town planner"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_3d_visualizer",
+      "slug": "architectural-visualizer",
+      "name": "Architectural & Interior 3D Visualizer",
+      "primaryDiscipline": "architecture",
+      "secondaryDisciplines": ["interior-design"],
+      "aliases": ["architectural visualizer", "3d architectural artist", "interior visualizer", "3d interior artist", "sketchup modeler", "sketchup modeller", "3d visualizer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_design_manager",
+      "slug": "design-manager",
+      "name": "Design Manager",
+      "primaryDiscipline": "architecture",
+      "secondaryDisciplines": ["project-management"],
+      "aliases": ["design manager", "design coordinator", "design coordination manager", "interior design manager"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_interior_designer",
+      "slug": "interior-designer",
+      "name": "Interior Designer",
+      "primaryDiscipline": "interior-design",
+      "secondaryDisciplines": ["architecture"],
+      "aliases": ["interior designer", "interior architect", "interior design assistant", "interior design consultant", "interior project designer", "interior design coordinator", "space planner", "workplace designer", "retail interior designer", "hospitality interior designer", "residential interior designer", "furniture designer", "modular kitchen designer", "joinery designer", "joinery detailer", "ff&e designer", "ff&e coordinator", "ff&e procurement specialist", "materials and finishes specialist", "lighting designer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_fitout_site_engineer",
+      "slug": "fit-out-engineer",
+      "name": "Interior Fit-Out & Site Execution Engineer",
+      "primaryDiscipline": "interior-design",
+      "secondaryDisciplines": ["project-management"],
+      "aliases": ["fit-out engineer", "fitout engineer", "fit out engineer", "fit-out coordinator", "fit-out project manager", "interior project manager", "interior site engineer", "interior site supervisor"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_mechanical_engineer",
+      "slug": "mechanical-engineer",
+      "name": "Mechanical Engineer",
+      "primaryDiscipline": "mechanical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["mechanical engineer", "mechanical design engineer", "mechanical project engineer", "mechanical site engineer", "mechanical supervisor", "mechanical cad designer", "mechanical building services engineer", "mechanical maintenance engineer", "mechanical installation engineer", "facilities mechanical engineer", "mechanical inspector", "testing and commissioning engineer"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_hvac_engineer",
+      "slug": "hvac-engineer",
+      "name": "HVAC Engineer",
+      "primaryDiscipline": "mechanical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["hvac engineer", "hvac design engineer", "hvac design lead", "hvac site engineer", "hvac project engineer", "hvac commissioning engineer", "ventilation engineer", "refrigeration engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_plumbing_phe_engineer",
+      "slug": "plumbing-engineer",
+      "name": "Plumbing & PHE Engineer",
+      "primaryDiscipline": "mechanical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["plumbing engineer", "plumbing design engineer", "public health engineer", "phe engineer", "phe design engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_fire_protection_engineer",
+      "slug": "fire-protection-engineer",
+      "name": "Fire Protection Engineer",
+      "primaryDiscipline": "mechanical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["fire protection engineer", "fire fighting engineer", "fire fighting design engineer", "fire fighting site engineer", "firefighting engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_piping_engineer",
+      "slug": "piping-engineer",
+      "name": "Piping & Plant Engineer",
+      "primaryDiscipline": "mechanical-engineering",
+      "secondaryDisciplines": [],
+      "aliases": ["piping engineer", "piping design engineer", "piping stress engineer", "piping layout designer", "pipeline engineer", "plant layout engineer", "rotating equipment engineer", "static equipment engineer", "welding engineer", "fabrication engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_electrical_engineer",
+      "slug": "electrical-engineer",
+      "name": "Electrical Engineer",
+      "primaryDiscipline": "electrical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["electrical engineer", "electrical site engineer", "electrical project engineer", "electrical supervisor", "electrical cad designer", "electrical building services engineer", "mep electrical", "mep-electrical", "power systems engineer", "power distribution engineer", "transmission engineer", "substation engineer", "substation design engineer", "protection and control engineer", "relay testing engineer", "high voltage engineer", "low voltage engineer", "electrical installation engineer", "electrical testing engineer", "electrical commissioning engineer", "electrical maintenance engineer", "electrical inspector", "facilities electrical engineer", "solar design engineer", "solar project engineer", "renewable energy engineer", "ev charging infrastructure engineer", "instrumentation engineer", "instrumentation and control engineer", "scada engineer"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_electrical_design_engineer",
+      "slug": "electrical-design-engineer",
+      "name": "Electrical Design Engineer",
+      "primaryDiscipline": "electrical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["electrical design engineer", "lighting design engineer"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_elv_engineer",
+      "slug": "elv-engineer",
+      "name": "ELV & Security Systems Engineer",
+      "primaryDiscipline": "electrical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["elv engineer", "elv design engineer", "elv site engineer", "fire alarm engineer", "security systems engineer", "cctv and access control engineer", "low current engineer"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_bms_engineer",
+      "slug": "bms-engineer",
+      "name": "Building Automation & BMS Engineer",
+      "primaryDiscipline": "electrical-engineering",
+      "secondaryDisciplines": ["mep-building-services"],
+      "aliases": ["building management systems engineer", "building automation engineer", "ibms engineer", "bms engineer", "controls engineer"],
+      "requiresAecContext": true,
+      "ambiguousShortTerms": ["bms", "controls"]
+    },
+    {
+      "id": "role_mep_engineer",
+      "slug": "mep-engineer",
+      "name": "MEP Engineer",
+      "primaryDiscipline": "mep-building-services",
+      "secondaryDisciplines": ["mechanical-engineering", "electrical-engineering"],
+      "aliases": ["mep engineer", "mep design engineer", "mep site engineer", "mep project engineer", "mep manager", "building services engineer", "testing and commissioning manager", "mepf design"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_mep_coordinator",
+      "slug": "mep-coordinator",
+      "name": "MEP Coordinator",
+      "primaryDiscipline": "mep-building-services",
+      "secondaryDisciplines": ["mechanical-engineering", "electrical-engineering"],
+      "aliases": ["mep coordinator", "building services coordinator", "mepf coordinator"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_construction_project_manager",
+      "slug": "construction-project-manager",
+      "name": "Construction Project Manager",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": ["civil-engineering"],
+      "aliases": ["construction project manager", "construction manager", "site manager", "package manager", "commissioning manager", "handover manager"],
+      "requiresAecContext": false
+    },
+    {
+      "id": "role_project_manager",
+      "slug": "project-manager",
+      "name": "Project Manager",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": [],
+      "aliases": ["project manager", "programme manager", "program manager", "project director", "programme director", "engineering manager", "pmo manager", "project risk manager", "interface manager", "facilities manager", "operations and maintenance manager", "delivery manager"],
+      "requiresAecContext": true
+    },
+    {
+      "id": "role_project_coordinator",
+      "slug": "project-coordinator",
+      "name": "Project Coordinator & Document Controller",
+      "primaryDiscipline": "project-management",
+      "secondaryDisciplines": [],
+      "aliases": ["project coordinator", "technical coordinator", "document controller", "project administrator", "stakeholder coordinator", "materials coordinator", "logistics coordinator"],
+      "requiresAecContext": true
+    }
+  ]
+}

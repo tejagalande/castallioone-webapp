@@ -1,42 +1,15 @@
-# GEO & SEO: Explicitly allow search & AI answer crawlers
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: GPTBot
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Claude-SearchBot
-Allow: /
-
-User-agent: Claude-User
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Perplexity-User
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
+# Castallio One — Robots Configuration
+# Note: Authentication and RLS protect private routes (/employer, /talent, /admin).
+# robots.txt is not access control. Public pages remain crawlable so search engines
+# can read index/noindex directives and structured data accurately.
 
 User-agent: *
 Allow: /
+Disallow: /employer/
+Disallow: /talent/
+Disallow: /company-setup
+Disallow: /talent-setup
+Disallow: /reset-password
+Disallow: /admin/
 
-Sitemap: https://castallioone.com/sitemap-index.xml
-
+Sitemap: https://www.castallioone.com/sitemap-index.xml
