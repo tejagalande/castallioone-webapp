@@ -81,6 +81,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
       const res = await signInWithPassword(email, password, activeTab)
       if (res.user || res.session) {
         localStorage.setItem('castallio_user_role', activeTab)
+        sessionStorage.setItem('castallio_post_auth_redirect', '1')
         if (onSignInSuccess) {
           onSignInSuccess(activeTab)
         } else {
@@ -102,6 +103,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
     try {
       clearError()
       setIsGoogleLoading(true)
+      localStorage.setItem('castallio_oauth_intent', 'signin')
       localStorage.setItem('castallio_user_role', activeTab)
       await signInWithGoogle(activeTab)
     } finally {

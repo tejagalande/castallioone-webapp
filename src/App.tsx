@@ -21,6 +21,7 @@ import { AdminOperations } from './pages/AdminOperations'
 import { NotFound } from './pages/NotFound'
 import { ToastContainer } from './components/Toast'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { RootRedirect } from './components/RootRedirect'
 import { useAuth } from './hooks/useAuth'
 import { useToast } from './hooks/useToast'
 import { checkUserProfile } from './lib/companyService'
@@ -143,7 +144,7 @@ function App() {
           path="/signin"
           element={
             !loading && user ? (
-              <Navigate to="/" replace />
+              <RootRedirect showToast={addToast} />
             ) : (
               <SignIn onSignInSuccess={handleSignInSuccess} />
             )
@@ -153,7 +154,7 @@ function App() {
           path="/signup"
           element={
             !loading && user ? (
-              <Navigate to="/" replace />
+              <RootRedirect showToast={addToast} />
             ) : (
               <SignUp onSignUpSuccess={handleSignUpSuccess} />
             )

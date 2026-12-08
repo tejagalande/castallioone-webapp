@@ -64,13 +64,19 @@ export const PublicHome: FC = () => {
       setDashboardPath(role === 'employers' ? '/employer/dashboard' : '/talent/dashboard')
 
       const oauthIntent = localStorage.getItem('castallio_oauth_intent')
+      const postAuthRedirect = sessionStorage.getItem('castallio_post_auth_redirect')
       const returnTo = sessionStorage.getItem('castallio_return_to')
       const hasOAuthCallback =
         Boolean(oauthIntent) ||
+        Boolean(postAuthRedirect) ||
         window.location.search.includes('code=') ||
-        window.location.hash.includes('access_token=')
+        window.location.hash.includes('access_token=') ||
+        window.location.hash === '#'
 
       if (!hasOAuthCallback && !returnTo) return
+
+      localStorage.removeItem('castallio_oauth_intent')
+      sessionStorage.removeItem('castallio_post_auth_redirect')
 
       if (role === 'employers') {
         const { exists, needsOnboarding } = await checkUserProfile(user.id)
@@ -82,8 +88,7 @@ export const PublicHome: FC = () => {
         if (returnTo) {
           sessionStorage.removeItem('castallio_return_to')
           navigate(returnTo, { replace: true })
-        } else if (hasOAuthCallback) {
-          localStorage.removeItem('castallio_oauth_intent')
+        } else {
           navigate('/employer/dashboard', { replace: true })
         }
       } else {
@@ -96,8 +101,7 @@ export const PublicHome: FC = () => {
         if (returnTo) {
           sessionStorage.removeItem('castallio_return_to')
           navigate(returnTo, { replace: true })
-        } else if (hasOAuthCallback) {
-          localStorage.removeItem('castallio_oauth_intent')
+        } else {
           navigate('/talent/dashboard', { replace: true })
         }
       }
