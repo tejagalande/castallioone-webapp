@@ -1,5 +1,7 @@
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useCompanyProfileSetup, type CompanyProfileData } from '../hooks/useCompanyProfileSetup'
+import { switchOnboardingRole } from '../lib/roleService'
 import { YearPicker } from '../components/YearPicker'
 import './CompanyProfileSetup.css'
 
@@ -19,6 +21,20 @@ export const CompanyProfileSetup: React.FC<CompanyProfileSetupProps> = ({
   const logoInputRef = useRef<HTMLInputElement>(null)
   const certificateInputRef = useRef<HTMLInputElement>(null)
   const panFileInputRef = useRef<HTMLInputElement>(null)
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false)
+  const navigate = useNavigate()
+
+  const handleSwitchToTalentSetup = async () => {
+    if (isSwitchingRole) return
+    setIsSwitchingRole(true)
+    try {
+      await switchOnboardingRole(userId, 'talent')
+      showToast('Switched to Candidate / Job Seeker profile setup.', 'info', 'Account Type Updated')
+      navigate('/talent-setup', { replace: true })
+    } finally {
+      setIsSwitchingRole(false)
+    }
+  }
 
   const {
     formData,
@@ -55,6 +71,20 @@ export const CompanyProfileSetup: React.FC<CompanyProfileSetupProps> = ({
               aria-label="Log out of Castallio One"
             >
               Sign Out
+            </button>
+          </div>
+
+          <div className="setup-role-switch-bar" role="region" aria-label="Switch account type">
+            <span>
+              <strong>Looking for a job as a candidate instead?</strong> You&apos;re currently on Employer / Company onboarding.
+            </span>
+            <button
+              type="button"
+              className="setup-role-switch-btn"
+              onClick={() => void handleSwitchToTalentSetup()}
+              disabled={isSwitchingRole}
+            >
+              {isSwitchingRole ? 'Switching...' : 'Switch to Job Seeker Setup →'}
             </button>
           </div>
 

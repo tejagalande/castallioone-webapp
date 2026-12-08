@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { switchOnboardingRole } from '../lib/roleService'
 import {
   useTalentProfileSetup,
   PREDEFINED_CORE_SOFTWARE,
@@ -36,6 +38,20 @@ export const TalentProfileSetup: React.FC<TalentProfileSetupProps> = ({
   const profileImageInputRef = useRef<HTMLInputElement>(null)
   const resumeInputRef = useRef<HTMLInputElement>(null)
   const [showCompletenessDetails, setShowCompletenessDetails] = useState(false)
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false)
+  const navigate = useNavigate()
+
+  const handleSwitchToEmployerSetup = async () => {
+    if (isSwitchingRole) return
+    setIsSwitchingRole(true)
+    try {
+      await switchOnboardingRole(userId, 'employers')
+      showToast('Switched to Employer / HR account setup.', 'info', 'Account Type Updated')
+      navigate('/company-setup', { replace: true })
+    } finally {
+      setIsSwitchingRole(false)
+    }
+  }
 
   const {
     currentStep,
@@ -131,6 +147,20 @@ export const TalentProfileSetup: React.FC<TalentProfileSetupProps> = ({
                 <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9" />
               </svg>
               <span>Sign Out</span>
+            </button>
+          </div>
+
+          <div className="setup-role-switch-bar" role="region" aria-label="Switch account type">
+            <span>
+              <strong>Hiring for a company as HR or Recruiter?</strong> You&apos;re currently on Candidate onboarding.
+            </span>
+            <button
+              type="button"
+              className="setup-role-switch-btn"
+              onClick={() => void handleSwitchToEmployerSetup()}
+              disabled={isSwitchingRole}
+            >
+              {isSwitchingRole ? 'Switching...' : 'Switch to Employer / HR Setup →'}
             </button>
           </div>
 

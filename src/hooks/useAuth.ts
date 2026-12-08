@@ -125,14 +125,14 @@ export function useAuth(): UseAuthReturn {
     }
   }, [])
 
-  const getRedirectUrl = (role: UserRole = 'talent') => {
+  const getRedirectUrl = (role?: UserRole) => {
     let origin = window.location.origin
     if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
       if (origin.startsWith('http://')) {
         origin = origin.replace('http://', 'https://')
       }
     }
-    return `${origin}?role=${role}`
+    return role ? `${origin}?role=${role}` : origin
   }
 
   const getResetPasswordUrl = () => {
@@ -148,13 +148,16 @@ export function useAuth(): UseAuthReturn {
   const initiateOAuthSignIn = useCallback(
     async (
       provider: 'google' | 'linkedin_oidc',
-      role: UserRole = 'talent',
+      role?: UserRole,
       queryParams?: Record<string, string>
     ) => {
       setError(null)
-      localStorage.setItem('castallio_signup_role', role)
-      localStorage.setItem('castallio_user_role', role)
-      logCrashBreadcrumb(`Initiating ${provider} OAuth sign-in (${role})`)
+      if (role) {
+        localStorage.setItem('castallio_signup_role', role)
+        localStorage.setItem('castallio_user_role', role)
+      }
+      const roleLabel = role ?? 'auto'
+      logCrashBreadcrumb(`Initiating ${provider} OAuth sign-in (${roleLabel})`)
 
       try {
         const health = await checkAuthServerReachable()
@@ -164,9 +167,9 @@ export function useAuth(): UseAuthReturn {
           void recordException(networkErr, {
             fatal: false,
             source: 'oauth_reachability_check',
-            extra: { provider, role },
+            extra: { provider, role: roleLabel },
           })
-          void logCrashEvent('auth_server_unreachable', { provider, role })
+          void logCrashEvent('auth_server_unreachable', { provider, role: roleLabel })
           setError(
             'Unable to reach the authentication server. Your network, ISP, or firewall may be blocking the login service. Please try switching networks or disabling any proxy/VPN.'
           )
@@ -187,7 +190,7 @@ export function useAuth(): UseAuthReturn {
         }
 
         if (data?.url) {
-          await logCrashEvent('oauth_redirect_started', { provider, role })
+          await logCrashEvent('oauth_redirect_started', { provider, role: roleLabel })
           window.location.replace(data.url)
         }
       } catch (err: unknown) {
@@ -199,7 +202,7 @@ export function useAuth(): UseAuthReturn {
         void recordException(err, {
           fatal: false,
           source: `oauth_${provider}`,
-          extra: { provider, role },
+          extra: { provider, role: roleLabel },
         })
       }
     },
@@ -207,7 +210,7 @@ export function useAuth(): UseAuthReturn {
   )
 
   const signInWithGoogle = useCallback(
-    (role: UserRole = 'talent') =>
+    (role?: UserRole) =>
       initiateOAuthSignIn('google', role, {
         access_type: 'offline',
         prompt: 'select_account',
@@ -216,7 +219,7 @@ export function useAuth(): UseAuthReturn {
   )
 
   const signInWithLinkedIn = useCallback(
-    (role: UserRole = 'talent') => initiateOAuthSignIn('linkedin_oidc', role),
+    (role?: UserRole) => initiateOAuthSignIn('linkedin_oidc', role),
     [initiateOAuthSignIn]
   )
 
@@ -293,9 +296,11 @@ export function useAuth(): UseAuthReturn {
   )
 
   const signInWithPassword = useCallback(
-    async (email: string, password: string, role: UserRole = 'talent'): Promise<SignInResult> => {
+    async (email: string, password: string, role?: UserRole): Promise<SignInResult> => {
       setError(null)
-      localStorage.setItem('castallio_user_role', role)
+      if (role) {
+        localStorage.setItem('castallio_user_role', role)
+      }
       try {
         const { data, error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),

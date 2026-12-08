@@ -26,7 +26,7 @@ import { useAuth } from './hooks/useAuth'
 import { useToast } from './hooks/useToast'
 import { checkUserProfile } from './lib/companyService'
 import { checkTalentProfile } from './lib/talentService'
-import { setUserRole, clearUserRole } from './lib/roleService'
+import { resolveUserRole, setUserRole, clearUserRole, type UserRole } from './lib/roleService'
 import { sanitizeReturnToPath } from './lib/analytics'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -58,12 +58,21 @@ function App() {
     return safe
   }
 
-  const handleSignInSuccess = async (type: 'talent' | 'employers') => {
-    setUserRole(type)
+  const handleSignInSuccess = async (
+    type: UserRole,
+    signedInUser?: { id: string; user_metadata?: Record<string, unknown> } | null
+  ) => {
+    const activeUser = signedInUser ?? user
+    const metaRole =
+      typeof activeUser?.user_metadata?.role === 'string'
+        ? activeUser.user_metadata.role
+        : undefined
+    const resolvedType = activeUser?.id ? await resolveUserRole(activeUser.id, metaRole) : type
+    setUserRole(resolvedType)
 
-    if (type === 'employers') {
-      if (user) {
-        const { exists, needsOnboarding } = await checkUserProfile(user.id)
+    if (resolvedType === 'employers') {
+      if (activeUser?.id) {
+        const { exists, needsOnboarding } = await checkUserProfile(activeUser.id)
         if (!exists || needsOnboarding) {
           showInfo('Please complete your company profile to access enterprise tools.', 'Profile Required')
           navigate('/company-setup', { replace: true })
@@ -74,8 +83,8 @@ function App() {
       const returnTo = consumeSafeReturnTo()
       navigate(returnTo || '/employer/dashboard', { replace: true })
     } else {
-      if (user) {
-        const { exists, needsOnboarding } = await checkTalentProfile(user.id)
+      if (activeUser?.id) {
+        const { exists, needsOnboarding } = await checkTalentProfile(activeUser.id)
         if (!exists || needsOnboarding) {
           showInfo('Please complete your talent profile onboarding to explore opportunities.', 'Profile Required')
           navigate('/talent-setup', { replace: true })

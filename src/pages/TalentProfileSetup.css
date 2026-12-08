@@ -85,6 +85,50 @@
   border: 1px solid rgba(0, 65, 143, 0.2);
 }
 
+.setup-role-switch-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: #1e3a8a;
+}
+
+.setup-role-switch-btn {
+  background: #00418f;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: 'Manrope', sans-serif;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.setup-role-switch-btn:hover:not(:disabled) {
+  background: #002d66;
+}
+
+.setup-role-switch-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (min-width: 640px) {
+  .setup-role-switch-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
 .setup-logout-btn {
   background: #ffffff;
   border: 1px solid #e2e8f0;

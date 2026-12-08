@@ -117,7 +117,7 @@ export const HireTalent: FC = () => {
           <nav className="ht-nav" aria-label="Employer navigation">
             <Link to="/jobs/">Find Jobs</Link>
             <Link to="/blog">Career Guides</Link>
-            <Link to="/signup" className="ht-btn-sm">
+            <Link to="/signup?role=employers" className="ht-btn-sm">
               Employer Sign Up
             </Link>
           </nav>
@@ -165,7 +165,7 @@ export const HireTalent: FC = () => {
               </ul>
 
               <div className="ht-alt-cta">
-                <Link to="/signup" className="ht-btn-secondary">
+                <Link to="/signup?role=employers" className="ht-btn-secondary">
                   Post a Job Directly (Self-Serve)
                 </Link>
                 {roleObj && (
@@ -185,7 +185,7 @@ export const HireTalent: FC = () => {
                     Thank you for contacting Castallio One. Our employer onboarding team will
                     follow up at your work email with next steps.
                   </p>
-                  <Link to="/signup" className="ht-btn-primary">
+                  <Link to="/signup?role=employers" className="ht-btn-primary">
                     Create Employer Account Now
                   </Link>
                 </div>

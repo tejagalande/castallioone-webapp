@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect, type FC, type FormEvent, type KeyboardEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type UserRole } from '../hooks/useAuth'
+import { normalizeRoleParam } from '../lib/roleService'
 import './SignUp.css'
 
 type AuthTab = 'talent' | 'employers'
 
-interface SignUpProps {
+export interface SignUpProps {
   onNavigateToSignIn?: () => void
   onSignUpSuccess?: (type: 'talent' | 'employers') => void
 }
@@ -16,9 +17,16 @@ interface ValidationErrors {
   password?: string
 }
 
-function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
+export const SignUp: FC<SignUpProps> = ({ onNavigateToSignIn, onSignUpSuccess }) => {
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<AuthTab>('talent')
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const urlRole = normalizeRoleParam(searchParams.get('role') || searchParams.get('type'))
+  const [selectedRole, setSelectedRole] = useState<AuthTab>(() => urlRole ?? 'talent')
+
+  // Sync if query parameter changes via navigation links (e.g. /signup?role=employers)
+  const activeTab: AuthTab = urlRole ?? selectedRole
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -44,6 +52,15 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
     error: authError,
     clearError,
   } = useAuth()
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('castallio_user_role', activeTab)
+      localStorage.setItem('castallio_signup_role', activeTab)
+    } catch (e) {
+      console.warn('Storage role sync warning:', e)
+    }
+  }, [activeTab])
 
   // Cooldown countdown effect for resending verification email
   useEffect(() => {
@@ -94,19 +111,24 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
     }
   }
 
-  // Validate form fields
   const validateForm = (): boolean => {
     const errors: ValidationErrors = {}
 
     if (!fullName.trim()) {
-      errors.fullName = activeTab === 'employers' ? 'Company contact name is required.' : 'Full name is required.'
+      errors.fullName =
+        activeTab === 'employers'
+          ? 'Please enter your name (HR or hiring contact).'
+          : 'Full name is required.'
     } else if (fullName.trim().length < 2) {
       errors.fullName = 'Name must be at least 2 characters.'
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!email.trim()) {
-      errors.email = activeTab === 'employers' ? 'Work email is required.' : 'Professional email is required.'
+      errors.email =
+        activeTab === 'employers'
+          ? 'Company or work email is required.'
+          : 'Email address is required.'
     } else if (!emailRegex.test(email.trim())) {
       errors.email = 'Please enter a valid email address.'
     }
@@ -122,7 +144,13 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
   }
 
   const handleTabChange = (newTab: AuthTab) => {
-    setActiveTab(newTab)
+    setSelectedRole(newTab)
+    if (searchParams.has('role') || searchParams.has('type')) {
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.set('role', newTab)
+      nextParams.delete('type')
+      setSearchParams(nextParams, { replace: true })
+    }
     clearError()
     setValidationErrors({})
     try {
@@ -133,8 +161,18 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
     }
   }
 
+  const handleRoleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      handleTabChange(activeTab === 'talent' ? 'employers' : 'talent')
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      handleTabChange(activeTab === 'employers' ? 'talent' : 'employers')
+    }
+  }
+
   // Email & Password Sign Up Handler
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     clearError()
 
@@ -212,27 +250,30 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
     }
   }
 
+  const isEmployer = activeTab === 'employers'
+
   return (
     <div className="signup-page">
       <div className="blueprint-grid" />
 
-      {/* Brand Sidebar (Desktop & Tablet) */}
+      {/* Brand Sidebar */}
       <aside className="signup-sidebar">
         <div className="sidebar-glow" />
 
         <div className="sidebar-content">
-          <div className="sidebar-brand">
+          <Link to="/" className="sidebar-brand">
             <img src="/app_icon.png" alt="Castallio One" className="sidebar-brand-icon" />
             <span>Castallio One</span>
-          </div>
+          </Link>
 
           <h1 className="sidebar-heading">
             <span className="headline-highlight">Architecture,</span> Engineering &amp; Construction Careers
           </h1>
 
           <p className="sidebar-description">
-            Build your professional profile or publish structured requisitions across Civil,
-            Architecture, Interior Design, Mechanical, Electrical, MEP, Project Management, and BIM.
+            {isEmployer
+              ? 'Publish structured AEC job requisitions, evaluate verified candidates, and hire across Civil, Architecture, Interior Design, Mechanical, Electrical, MEP, Project Management, and BIM.'
+              : 'Build your AEC career profile and apply directly to verified openings across Civil, Architecture, Interior Design, Mechanical, Electrical, MEP, Project Management, and BIM.'}
           </p>
         </div>
 
@@ -255,7 +296,6 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
         <div className="signup-card">
           <div className="card-highlight" />
 
-          {/* Conditional View: Email Verification Notice or Registration Form */}
           {emailVerificationSent ? (
             <div className="verification-view">
               <div className="verification-icon-box" aria-hidden="true">
@@ -267,12 +307,13 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
 
               <h2 className="verification-title">Verify Your Email</h2>
               <p className="verification-desc">
-                We've dispatched a confirmation link to:
+                We&apos;ve dispatched a confirmation link to:
                 <br />
                 <span className="verification-email-chip">{registeredEmail}</span>
                 <br />
                 <br />
-                Please open your inbox and click the verification link to activate your account.
+                Please open your inbox and click the verification link to activate your{' '}
+                <strong>{isEmployer ? 'Employer / HR' : 'Candidate'}</strong> account.
               </p>
 
               {resendStatus === 'sent' && (
@@ -282,7 +323,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
               )}
 
               {authError && (
-                <div className="auth-error-banner" role="alert" style={{ width: '100%', boxSizing: 'border-box' }}>
+                <div className="auth-error-banner auth-error-full" role="alert">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="12" />
@@ -316,8 +357,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
 
                 <Link
                   to="/signin"
-                  className="signup-btn"
-                  style={{ textDecoration: 'none' }}
+                  className="signup-btn signup-link-btn"
                   onClick={(e) => {
                     if (onNavigateToSignIn) {
                       e.preventDefault()
@@ -347,37 +387,74 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
           ) : (
             <>
               <header className="card-header">
-                <h2 className="card-title">Create Account</h2>
+                <h2 className="card-title">
+                  {isEmployer ? 'Create Employer Account' : 'Create Candidate Account'}
+                </h2>
                 <p className="card-subtitle">
-                  Enter your credentials to construct your Castallio profile.
+                  {isEmployer
+                    ? 'For HR managers, talent recruiters, studios & engineering companies.'
+                    : 'Free profile for engineers, architects, designers & site professionals.'}
                 </p>
               </header>
 
-              {/* Persona Selector */}
-              <div className="persona-toggle" role="group" aria-label="Account Type">
+              {/* Unmistakable Intent Role Cards */}
+              <div className="role-picker-block">
+                <span className="role-picker-label" id="signup-role-group-label">
+                  How will you use Castallio One?
+                </span>
                 <div
-                  className="persona-slider"
-                  style={{
-                    transform:
-                      activeTab === 'talent'
-                        ? 'translateX(0)'
-                        : 'translateX(100%)',
-                  }}
-                />
-                <button
-                  type="button"
-                  className={`persona-btn ${activeTab === 'talent' ? 'active' : ''}`}
-                  onClick={() => handleTabChange('talent')}
+                  className="role-cards-grid"
+                  role="radiogroup"
+                  aria-labelledby="signup-role-group-label"
+                  onKeyDown={handleRoleKeyDown}
                 >
-                  Professional
-                </button>
-                <button
-                  type="button"
-                  className={`persona-btn ${activeTab === 'employers' ? 'active' : ''}`}
-                  onClick={() => handleTabChange('employers')}
-                >
-                  Company
-                </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isEmployer}
+                    className={`role-choice-card ${!isEmployer ? 'selected' : ''}`}
+                    onClick={() => handleTabChange('talent')}
+                  >
+                    <div className="role-card-top">
+                      <span className="role-card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <rect x="2" y="7" width="20" height="14" rx="2" />
+                          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                        </svg>
+                      </span>
+                      <span className="role-card-badge">Job Seeker</span>
+                      <span className="role-card-radio" aria-hidden="true" />
+                    </div>
+                    <span className="role-card-title">I&apos;m Looking for a Job</span>
+                    <span className="role-card-desc">
+                      Engineers, Architects, Designers, BIM &amp; Site Candidates
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isEmployer}
+                    className={`role-choice-card ${isEmployer ? 'selected' : ''}`}
+                    onClick={() => handleTabChange('employers')}
+                  >
+                    <div className="role-card-top">
+                      <span className="role-card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M3 21h18" />
+                          <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
+                          <path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2" />
+                        </svg>
+                      </span>
+                      <span className="role-card-badge role-card-badge-employer">Company / HR</span>
+                      <span className="role-card-radio" aria-hidden="true" />
+                    </div>
+                    <span className="role-card-title">I&apos;m Hiring Talent</span>
+                    <span className="role-card-desc">
+                      HR, Recruiters, Architecture Firms &amp; Construction Companies
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* Auth Failure / Error Banner */}
@@ -397,7 +474,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                 {/* Full Name */}
                 <div className="form-group">
                   <label htmlFor="fullName">
-                    {activeTab === 'employers' ? 'Contact Name / Representative' : 'Full Name'}
+                    {isEmployer ? 'Your Name (HR / Hiring Contact)' : 'Your Full Name'}
                   </label>
                   <div className="input-wrapper">
                     <svg
@@ -414,7 +491,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                     <input
                       id="fullName"
                       type="text"
-                      placeholder={activeTab === 'employers' ? 'Ar. Snehal Jagtap' : 'Jane Doe'}
+                      placeholder={isEmployer ? 'e.g. Priya Sharma (HR / Hiring Lead)' : 'e.g. Rohan Deshmukh'}
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value)
@@ -423,6 +500,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                         }
                         if (authError) clearError()
                       }}
+                      autoComplete="name"
                       aria-invalid={Boolean(validationErrors.fullName)}
                       aria-describedby={validationErrors.fullName ? 'fullName-error' : undefined}
                       required
@@ -438,7 +516,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                 {/* Email Address */}
                 <div className="form-group">
                   <label htmlFor="email">
-                    {activeTab === 'employers' ? 'Company Work Email' : 'Professional Email'}
+                    {isEmployer ? 'Company / Work Email' : 'Email Address'}
                   </label>
                   <div className="input-wrapper">
                     <svg
@@ -455,7 +533,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                     <input
                       id="email"
                       type="email"
-                      placeholder={activeTab === 'employers' ? 'contact@studio-arch.com' : 'jane.doe@architecture.com'}
+                      placeholder={isEmployer ? 'hr@company.com' : 'you@example.com'}
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value)
@@ -464,6 +542,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                         }
                         if (authError) clearError()
                       }}
+                      autoComplete="email"
                       aria-invalid={Boolean(validationErrors.email)}
                       aria-describedby={validationErrors.email ? 'email-error' : undefined}
                       required
@@ -478,16 +557,12 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
 
                 {/* Password & Security Meter */}
                 <div className="form-group">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="password-label-row">
                     <label htmlFor="password">Password</label>
                     {password && (
                       <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          color: strengthColors[passwordStrength],
-                          fontFamily: "'JetBrains Mono', monospace",
-                        }}
+                        className="password-strength-label"
+                        style={{ color: strengthColors[passwordStrength] }}
                       >
                         {getStrengthLabel(passwordStrength)}
                       </span>
@@ -518,6 +593,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                         }
                         if (authError) clearError()
                       }}
+                      autoComplete="new-password"
                       aria-invalid={Boolean(validationErrors.password)}
                       aria-describedby={validationErrors.password ? 'password-error' : undefined}
                       required
@@ -529,24 +605,14 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
                           <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
                           <line x1="1" y1="1" x2="23" y2="23" />
                           <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
                         </svg>
                       ) : (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                           <circle cx="12" cy="12" r="3" />
                         </svg>
@@ -636,11 +702,13 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                         <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
                         <path d="M12 2a10 10 0 0 1 10 10" />
                       </svg>
-                      <span>Constructing Profile...</span>
+                      <span>Creating Account...</span>
                     </>
                   ) : (
                     <>
-                      <span>Create Account</span>
+                      <span>
+                        {isEmployer ? 'Create Employer Account' : 'Create Candidate Account'}
+                      </span>
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -658,7 +726,9 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
 
               {/* OAuth Providers Divider */}
               <div className="signup-divider">
-                <span>Or Authenticate Via</span>
+                <span>
+                  {isEmployer ? 'Or Sign Up as Employer Via' : 'Or Sign Up as Candidate Via'}
+                </span>
               </div>
 
               {/* Google & LinkedIn OAuth Buttons */}
@@ -668,7 +738,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                   className="social-btn google"
                   onClick={handleGoogleSignUp}
                   disabled={isGoogleLoading || isEmailSubmitting || isLinkedInLoading}
-                  aria-label="Sign up with Google"
+                  aria-label={isEmployer ? 'Sign up as Employer with Google' : 'Sign up as Candidate with Google'}
                 >
                   {isGoogleLoading ? (
                     <svg className="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -676,7 +746,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                       <path d="M12 2a10 10 0 0 1 10 10" />
                     </svg>
                   ) : (
-                    <svg className="social-icon" viewBox="0 0 24 24">
+                    <svg className="social-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path
                         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                         fill="#4285F4"
@@ -703,7 +773,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                   className="social-btn linkedin"
                   onClick={handleLinkedInSignUp}
                   disabled={isLinkedInLoading || isEmailSubmitting || isGoogleLoading}
-                  aria-label="Sign up with LinkedIn"
+                  aria-label={isEmployer ? 'Sign up as Employer with LinkedIn' : 'Sign up as Candidate with LinkedIn'}
                 >
                   {isLinkedInLoading ? (
                     <svg className="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -711,11 +781,7 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                       <path d="M12 2a10 10 0 0 1 10 10" />
                     </svg>
                   ) : (
-                    <svg
-                      className="social-icon"
-                      viewBox="0 0 24 24"
-                      fill="#0A66C2"
-                    >
+                    <svg className="social-icon" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true">
                       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
                     </svg>
                   )}
@@ -739,11 +805,11 @@ function SignUp({ onNavigateToSignIn, onSignUpSuccess }: SignUpProps) {
                     Sign In
                   </Link>
                 </p>
-                <p className="signup-terms" style={{ marginTop: '10px', fontSize: '12px', color: '#64748b', textAlign: 'center', lineHeight: 1.5 }}>
+                <p className="signup-terms">
                   By creating an account, you agree to our{' '}
-                  <Link to="/terms" style={{ color: '#00418f', fontWeight: 500 }}>Terms and Conditions</Link>,{' '}
-                  <Link to="/privacy" style={{ color: '#00418f', fontWeight: 500 }}>Privacy Policy</Link>, and{' '}
-                  <Link to="/app-privacy" style={{ color: '#00418f', fontWeight: 500 }}>App Privacy</Link>.
+                  <Link to="/terms">Terms and Conditions</Link>,{' '}
+                  <Link to="/privacy">Privacy Policy</Link>, and{' '}
+                  <Link to="/app-privacy">App Privacy</Link>.
                 </p>
               </footer>
             </>

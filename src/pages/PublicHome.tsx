@@ -492,7 +492,7 @@ export const PublicHome: FC = () => {
                   <Link to="/hire/" className="ph-btn-primary">
                     Hire Talent
                   </Link>
-                  <Link to="/signup" className="ph-btn-secondary">
+                  <Link to="/signup?role=employers" className="ph-btn-secondary">
                     Create Employer Account
                   </Link>
                 </div>

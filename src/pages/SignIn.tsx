@@ -1,20 +1,22 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type FC, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import type { User } from '@supabase/supabase-js'
 import { useAuth } from '../hooks/useAuth'
 import { sanitizeReturnToPath } from '../lib/analytics'
+import { normalizeRoleParam, resolveUserRole, setUserRole, type UserRole } from '../lib/roleService'
 import './SignIn.css'
 
-type AuthTab = 'talent' | 'employers'
-
-interface SignInProps {
+export interface SignInProps {
   onNavigateToSignUp?: () => void
-  onSignInSuccess?: (type: 'talent' | 'employers') => void
+  onSignInSuccess?: (type: UserRole, signedInUser?: User | null) => void | Promise<void>
 }
 
-function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
+export const SignIn: FC<SignInProps> = ({ onNavigateToSignUp, onSignInSuccess }) => {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
+
+  const hintedRole = normalizeRoleParam(searchParams.get('role') || searchParams.get('type'))
 
   useEffect(() => {
     const stateFrom = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from
@@ -32,7 +34,6 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
     }
   }, [searchParams, location.state])
 
-  const [activeTab, setActiveTab] = useState<AuthTab>('talent')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
@@ -46,6 +47,14 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
   const [forgotSent, setForgotSent] = useState(false)
   const [forgotCooldown, setForgotCooldown] = useState(0)
 
+  useEffect(() => {
+    if (forgotCooldown <= 0) return
+    const timer = setInterval(() => {
+      setForgotCooldown((prev) => Math.max(0, prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [forgotCooldown])
+
   const {
     signInWithGoogle,
     signInWithLinkedIn,
@@ -55,7 +64,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
     clearError,
   } = useAuth()
 
-  const handleForgotSubmit = async (e?: React.FormEvent) => {
+  const handleForgotSubmit = async (e?: FormEvent) => {
     if (e) e.preventDefault()
     if (!forgotEmail.trim() || isForgotSubmitting || forgotCooldown > 0) return
 
@@ -72,25 +81,33 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     clearError()
     setIsEmailLoading(true)
 
     try {
-      const res = await signInWithPassword(email, password, activeTab)
+      const res = await signInWithPassword(email, password)
       if (res.user || res.session) {
-        localStorage.setItem('castallio_user_role', activeTab)
+        const metaRole =
+          typeof res.user?.user_metadata?.role === 'string'
+            ? res.user.user_metadata.role
+            : undefined
+        const resolvedRole = await resolveUserRole(res.user?.id, metaRole)
+        setUserRole(resolvedRole)
         sessionStorage.setItem('castallio_post_auth_redirect', '1')
+
         if (onSignInSuccess) {
-          onSignInSuccess(activeTab)
+          await onSignInSuccess(resolvedRole, res.user)
         } else {
           const returnTo = sessionStorage.getItem('castallio_return_to')
           if (returnTo) {
             sessionStorage.removeItem('castallio_return_to')
             navigate(returnTo, { replace: true })
           } else {
-            navigate(activeTab === 'employers' ? '/employer/dashboard' : '/talent/dashboard', { replace: true })
+            navigate(resolvedRole === 'employers' ? '/employer/dashboard' : '/talent/dashboard', {
+              replace: true,
+            })
           }
         }
       }
@@ -104,8 +121,10 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
       clearError()
       setIsGoogleLoading(true)
       localStorage.setItem('castallio_oauth_intent', 'signin')
-      localStorage.setItem('castallio_user_role', activeTab)
-      await signInWithGoogle(activeTab)
+      if (!hintedRole) {
+        localStorage.removeItem('castallio_signup_role')
+      }
+      await signInWithGoogle(hintedRole ?? undefined)
     } finally {
       setIsGoogleLoading(false)
     }
@@ -116,8 +135,10 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
       clearError()
       setIsLinkedInLoading(true)
       localStorage.setItem('castallio_oauth_intent', 'signin')
-      localStorage.setItem('castallio_user_role', activeTab)
-      await signInWithLinkedIn(activeTab)
+      if (!hintedRole) {
+        localStorage.removeItem('castallio_signup_role')
+      }
+      await signInWithLinkedIn(hintedRole ?? undefined)
     } finally {
       setIsLinkedInLoading(false)
     }
@@ -126,19 +147,18 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
   return (
     <div className="signin-page">
       <div className="signin-card">
-        <div className="signin-left">
+        <aside className="signin-left">
           <div className="signin-brand">
-            <div className="signin-brand-header">
+            <Link to="/" className="signin-brand-header">
               <img src="/app_icon.png" alt="Castallio One" className="signin-app-icon" />
-              <h1 className="signin-logo">Castallio One</h1>
-            </div>
-            {/* <p className="signin-version">v1.2.8 | BIM-Standardized Auth</p> */}
+              <span className="signin-logo">Castallio One</span>
+            </Link>
           </div>
 
           <div className="signin-tagline">
-            <h2>
+            <h1>
               <span className="headline-highlight">Architecture,</span> Engineering &amp; Construction Hiring
-            </h2>
+            </h1>
             <p>
               Connect with hiring practices and opportunities across Civil, Architecture, Interior
               Design, Mechanical, Electrical, MEP, Project Management, and BIM on Castallio One.
@@ -149,18 +169,12 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
             <img src="/building.svg" alt="Modern building" />
           </div>
 
-          <a
-            id="signin-blog-link"
-            className="signin-blog-link"
-            href="/blog"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <Link id="signin-blog-link" className="signin-blog-link" to="/blog">
             Read our Blog <span aria-hidden="true">→</span>
-          </a>
-        </div>
+          </Link>
+        </aside>
 
-        <div className="signin-right">
+        <main className="signin-right">
           {isForgotPassword ? (
             <div className="forgot-view">
               <button
@@ -178,7 +192,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
               <div className="forgot-header">
                 <h2 className="forgot-title">Reset Password</h2>
                 <p className="forgot-desc">
-                  Enter your registered account email. We'll send you a secure link to reset your password.
+                  Enter your registered account email. We&apos;ll send you a secure link to reset your password.
                 </p>
               </div>
 
@@ -212,16 +226,16 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                   </div>
                   <h3 className="forgot-success-title">Recovery Link Dispatched</h3>
                   <p className="forgot-success-desc">
-                    We've emailed a password reset link to <span className="forgot-email-highlight">{forgotEmail}</span>.
+                    We&apos;ve emailed a password reset link to <span className="forgot-email-highlight">{forgotEmail}</span>.
                     <br /><br />
                     Please check your inbox (and spam folder) and click the link to choose a new password.
                   </p>
 
-                  <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div className="forgot-actions">
                     <button
                       type="button"
                       className="signin-btn"
-                      onClick={() => handleForgotSubmit()}
+                      onClick={() => void handleForgotSubmit()}
                       disabled={isForgotSubmitting || forgotCooldown > 0}
                     >
                       {isForgotSubmitting
@@ -232,8 +246,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                     </button>
                     <button
                       type="button"
-                      className="forgot-back-btn"
-                      style={{ alignSelf: 'center', marginTop: '8px' }}
+                      className="forgot-back-btn forgot-back-centered"
                       onClick={() => {
                         setIsForgotPassword(false)
                         setForgotSent(false)
@@ -251,7 +264,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                     <input
                       id="forgot-email"
                       type="email"
-                      placeholder="name@company.com"
+                      placeholder="you@example.com"
                       value={forgotEmail}
                       onChange={(e) => {
                         setForgotEmail(e.target.value)
@@ -270,20 +283,12 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
             </div>
           ) : (
             <>
-              <div className="signin-tabs">
-                <button
-                  className={`signin-tab ${activeTab === 'talent' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('talent')}
-                >
-                  Professional
-                </button>
-                <button
-                  className={`signin-tab ${activeTab === 'employers' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('employers')}
-                >
-                  Company
-                </button>
-              </div>
+              <header className="signin-header">
+                <h2 className="signin-heading">Sign In</h2>
+                <p className="signin-subheading">
+                  One sign-in for both <strong>Job Seekers</strong> and <strong>Employers &amp; HR teams</strong> — we&apos;ll open your workspace automatically.
+                </p>
+              </header>
 
               {searchParams.get('accountDeleted') === 'true' && (
                 <div className="auth-success-banner" role="status">
@@ -308,13 +313,14 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
 
               <form className="signin-form" onSubmit={handleSubmit}>
                 <div className="form-group">
-                  <label htmlFor="email">Professional Email</label>
+                  <label htmlFor="email">Email Address</label>
                   <input
                     id="email"
                     type="email"
-                    placeholder="name@company.com"
+                    placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
                     required
                   />
                 </div>
@@ -325,14 +331,13 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                     <button
                       type="button"
                       className="forgot-link"
-                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
                       onClick={() => {
                         setForgotEmail(email)
                         setIsForgotPassword(true)
                         clearError()
                       }}
                     >
-                      Forgot?
+                      Forgot password?
                     </button>
                   </div>
                   <input
@@ -341,18 +346,23 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
                     required
                   />
                 </div>
 
-                <button type="submit" className="signin-btn" disabled={isEmailLoading || isGoogleLoading || isLinkedInLoading}>
-                  {isEmailLoading ? 'Authenticating...' : 'Sign In'}
+                <button
+                  type="submit"
+                  className="signin-btn"
+                  disabled={isEmailLoading || isGoogleLoading || isLinkedInLoading}
+                >
+                  {isEmailLoading ? 'Signing in...' : 'Sign In'}
                   {!isEmailLoading && <span className="signin-arrow">→</span>}
                 </button>
               </form>
 
               <div className="signin-divider">
-                <span>OR AUTHENTICATE VIA</span>
+                <span>OR CONTINUE WITH</span>
               </div>
 
               <div className="signin-social">
@@ -360,17 +370,13 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                   type="button"
                   className="social-btn"
                   onClick={handleLinkedInSignIn}
-                  disabled={isLinkedInLoading}
+                  disabled={isLinkedInLoading || isEmailLoading || isGoogleLoading}
                   aria-label="Sign in with LinkedIn"
                 >
-                  <svg
-                    className="social-icon"
-                    viewBox="0 0 24 24"
-                    fill="#0A66C2"
-                  >
+                  <svg className="social-icon" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true">
                     <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
                   </svg>
-                  {isLinkedInLoading ? 'Connecting to LinkedIn...' : 'Sign in with LinkedIn'}
+                  {isLinkedInLoading ? 'Connecting to LinkedIn...' : 'Continue with LinkedIn'}
                 </button>
 
                 <button
@@ -380,7 +386,7 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                   disabled={isGoogleLoading || isEmailLoading || isLinkedInLoading}
                   aria-label="Sign in with Google"
                 >
-                  <svg className="social-icon" viewBox="0 0 24 24">
+                  <svg className="social-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path
                       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                       fill="#4285F4"
@@ -398,15 +404,16 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                       fill="#EA4335"
                     />
                   </svg>
-                  {isGoogleLoading ? 'Connecting to Google...' : 'Sign in with Google'}
+                  {isGoogleLoading ? 'Connecting to Google...' : 'Continue with Google'}
                 </button>
               </div>
 
-              <div className="signin-footer">
-                <p>
-                  Don't have an account?{' '}
+              <footer className="signin-footer">
+                <p className="signin-signup-prompt">New to Castallio One? Create an account:</p>
+                <div className="signin-signup-choices">
                   <Link
-                    to="/signup"
+                    to="/signup?role=talent"
+                    className="signin-choice-pill"
                     onClick={(e) => {
                       if (onNavigateToSignUp) {
                         e.preventDefault()
@@ -414,23 +421,35 @@ function SignIn({ onNavigateToSignUp, onSignInSuccess }: SignInProps) {
                       }
                     }}
                   >
-                    Sign Up
+                    Find a Job (Candidate)
                   </Link>
-                </p>
+                  <Link
+                    to="/signup?role=employers"
+                    className="signin-choice-pill signin-choice-pill-employer"
+                    onClick={(e) => {
+                      if (onNavigateToSignUp) {
+                        e.preventDefault()
+                        onNavigateToSignUp()
+                      }
+                    }}
+                  >
+                    Hire Talent (Employer / HR)
+                  </Link>
+                </div>
+
                 <p className="signin-terms">
                   By signing in, you agree to our{' '}
                   <Link to="/terms">Terms and Conditions</Link>,{' '}
                   <Link to="/privacy">Privacy Policy</Link>, and{' '}
                   <Link to="/app-privacy">App Privacy</Link>.
                 </p>
-              </div>
+              </footer>
             </>
           )}
-        </div>
+        </main>
       </div>
     </div>
   )
 }
 
 export default SignIn
-
