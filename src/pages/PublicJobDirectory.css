@@ -13,11 +13,12 @@
 .pjd-container {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding-inline: 16px;
 }
 
 .pjd-header {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--pjd-border);
   position: sticky;
   top: 0;
@@ -25,13 +26,13 @@
 }
 
 .pjd-header-inner {
+  min-height: 68px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
-  padding-bottom: 12px;
+  padding-block: 14px;
 }
 
 .pjd-brand {
@@ -334,7 +335,7 @@
 
 @media (min-width: 768px) {
   .pjd-container {
-    padding: 0 24px;
+    padding-inline: 24px;
   }
 
   .pjd-hero h1 {

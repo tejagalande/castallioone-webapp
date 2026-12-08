@@ -32,6 +32,7 @@
 
 .blog-header-inner {
   max-width: 1120px;
+  min-height: 68px;
   margin: 0 auto;
   padding: 14px 24px;
   display: flex;

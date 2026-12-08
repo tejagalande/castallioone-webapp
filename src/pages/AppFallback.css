@@ -38,7 +38,8 @@
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--af-border);
-  padding: 12px 20px;
+  min-height: 68px;
+  padding: 14px 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;

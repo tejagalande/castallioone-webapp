@@ -13,22 +13,26 @@
 .ht-container {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding-inline: 16px;
 }
 
 .ht-header {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--ht-border);
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
 
 .ht-header-inner {
+  min-height: 68px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
-  padding-bottom: 12px;
+  padding-block: 14px;
 }
 
 .ht-brand {
@@ -244,7 +248,7 @@
 
 @media (min-width: 900px) {
   .ht-container {
-    padding: 0 24px;
+    padding-inline: 24px;
   }
 
   .ht-grid {

@@ -187,8 +187,8 @@ ${extraLd.map(ld).join('\n')}
 *{box-sizing:border-box}
 body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:0;color:var(--ink);background:var(--bg);line-height:1.6}
 header{background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
-.wrap{max-width:1020px;margin:0 auto;padding:16px}
-.head-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.wrap{max-width:1020px;margin:0 auto;padding:16px 24px}
+.head-inner{min-height:68px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .logo{font-weight:700;font-size:18px;text-decoration:none;color:var(--primary);display:inline-flex;align-items:center;gap:8px}
 nav.top-nav{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:14px;font-weight:600}
 nav.top-nav a{color:var(--ink);text-decoration:none}
