@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.castallioone.com/</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://www.castallioone.com/hire/</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://www.castallioone.com/jobs/</loc><lastmod>2026-12-10</lastmod></url>
+  <url><loc>https://www.castallioone.com/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://www.castallioone.com/hire/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/discipline/civil-engineering/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/discipline/architecture/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/discipline/electrical-engineering/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/discipline/mep-building-services/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/discipline/bim-digital-delivery/</loc><lastmod>2026-12-10</lastmod></url>
@@ -12,6 +13,7 @@
   <url><loc>https://www.castallioone.com/jobs/role/revit-modeler/</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/role/tekla-detailer/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/role/rcc-detailer/</loc><lastmod>2026-11-26</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/role/architect/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/role/electrical-engineer/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/gujarat/</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/gujarat/ahmedabad/</loc><lastmod>2026-12-05</lastmod></url>
@@ -20,10 +22,11 @@
   <url><loc>https://www.castallioone.com/jobs/karnataka/bengaluru/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/karnataka/bengaluru/bim-modeler/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/karnataka/bengaluru/bim-coordinator/</loc><lastmod>2026-12-09</lastmod></url>
-  <url><loc>https://www.castallioone.com/jobs/maharashtra/</loc><lastmod>2026-12-09</lastmod></url>
-  <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/maharashtra/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/bim-modeler/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/bim-coordinator/</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/architect/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/maharashtra/mumbai/electrical-engineer/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/maharashtra/navi-mumbai/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/maharashtra/navi-mumbai/bim-coordinator/</loc><lastmod>2026-12-09</lastmod></url>
@@ -38,6 +41,7 @@
   <url><loc>https://www.castallioone.com/jobs/telangana/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/telangana/hyderabad/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/telangana/hyderabad/bim-coordinator/</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://www.castallioone.com/jobs/job/95e48c87-cd85-4f05-9e63-2dbea1dd73b6-jr-bim-architect-mumbai/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/job/2a407264-ac23-4b7c-a4a7-38ba00f4fb50-architectural-bim-modeler-bengaluru/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/job/24ba3876-74c2-423a-89ab-c3aec59a7b84-bim-coordinator-mep-mumbai/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://www.castallioone.com/jobs/job/2b5797e4-fd09-4706-9de3-2cc884615888-bim-modeler-infrastructure-fresher-ahmedabad/</loc><lastmod>2026-12-05</lastmod></url>
