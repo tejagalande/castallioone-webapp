@@ -1,50 +1,47 @@
 #!/usr/bin/env node
 /**
- * Resilient Hostinger FTP/FTPS Deployment Script for Castallio One
+ * Resilient Hostinger FTP / FTPS / SFTP Deployment Script for Castallio One
  *
- * Replaces SamKirkland/FTP-Deploy-Action@v4.3.5 to permanently eliminate:
- *   1. FTPError: 550 /jobs/<state>/<city>/<role>: No such file or directory
- *      (caused by top-down recursive parent directory deletion followed by child deletion)
- *   2. IPv6 dual-stack control/data socket timeouts on GitHub Actions ubuntu-latest runners
- *      (enforces IPv4 via dns.setDefaultResultOrder('ipv4first'), dns.lookup family:4, and client.ftp.ipFamily = 4)
- *   3. GitHub Actions Node.js 20 deprecation warnings
+ * Powered by native `lftp` (C binary on Ubuntu GitHub Actions runners) with a Node.js
+ * TCP preflight probe to permanently eliminate:
+ *   1. `FTPError: 550 /jobs/<state>/<city>/<role>: No such file or directory`
+ *      (uses scoped `lftp mirror --reverse --delete` on assets/, jobs/, blog/ only)
+ *   2. `Error: Timeout (control socket)` in basic-ftp (enforces IPv4, classic PASV without EPSV,
+ *      automatic control-socket reconnect/keepalive, TLS fallback, and Hostinger SFTP port 65002 fallback)
+ *   3. Untracked Hostinger root file deletion (root files & .well-known/acme-challenge are never pruned)
  */
 
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import crypto from 'node:crypto'
+import net from 'node:net'
 import dns from 'node:dns'
-import { createRequire } from 'node:module'
-import { Readable } from 'node:stream'
+import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-// Always prefer IPv4 on GitHub Actions runners so dual-stack AAAA records never stall FTP sockets
 dns.setDefaultResultOrder('ipv4first')
 
-const MANIFEST_FILENAME = '.castallio-deploy-manifest.json'
-const LEGACY_STATE_FILES = ['.ftp-deploy-sync-state.json', '.ftp-deploy-sync-state-v2.json']
+const LEGACY_STATE_FILES = [
+  '.ftp-deploy-sync-state.json',
+  '.ftp-deploy-sync-state-v2.json',
+  '.castallio-deploy-manifest.json',
+]
 /** Subdirectories fully owned by the Vite + SEO build where stale files/folders should be pruned. */
 export const MANAGED_CLEANUP_DIRS = ['assets', 'jobs', 'blog']
+const HOSTINGER_SFTP_PORT = 65002
 
 /**
- * Loads basic-ftp either from isolated /tmp/ftp-deployer prefix (CI) or standard node_modules.
+ * Escapes a string safely for double-quoted literals inside an lftp script file.
+ * Note: lftp script files (`lftp -f`) do NOT perform shell `$VAR` expansion; only `\` and `"` are special.
  */
-async function loadBasicFtp() {
-  const prefix = process.env.FTP_DEPLOYER_PREFIX || '/tmp/ftp-deployer'
-  const isolatedModPkg = path.join(prefix, 'node_modules', 'basic-ftp', 'package.json')
-
-  try {
-    await fs.access(isolatedModPkg)
-    const req = createRequire(isolatedModPkg)
-    return req('basic-ftp')
-  } catch {
-    return await import('basic-ftp')
-  }
+export function escapeLftpQuoted(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
 }
 
 /**
- * Parses FTP_SERVER and optional FTP_PROTOCOL / FTP_PORT into host, port, and protocol preference.
- * Matches SamKirkland/FTP-Deploy-Action defaults: plain 'ftp' on port 21 unless 'ftps://' or FTP_PROTOCOL='ftps' is specified.
+ * Parses FTP_SERVER and optional FTP_PROTOCOL / FTP_PORT into host, port, and protocol ('ftp' | 'ftps' | 'sftp').
  */
 export function parseFtpServer(rawServer, rawProtocol = '', rawPort = '') {
   const trimmed = String(rawServer || '').trim()
@@ -55,7 +52,10 @@ export function parseFtpServer(rawServer, rawProtocol = '', rawPort = '') {
   let protocol = String(rawProtocol || '').trim().toLowerCase()
   let withoutProto = trimmed
 
-  if (/^ftps:\/\//i.test(withoutProto)) {
+  if (/^sftp:\/\//i.test(withoutProto)) {
+    if (!protocol) protocol = 'sftp'
+    withoutProto = withoutProto.replace(/^sftp:\/\//i, '')
+  } else if (/^ftps:\/\//i.test(withoutProto)) {
     if (!protocol) protocol = 'ftps'
     withoutProto = withoutProto.replace(/^ftps:\/\//i, '')
   } else if (/^ftp:\/\//i.test(withoutProto)) {
@@ -63,290 +63,285 @@ export function parseFtpServer(rawServer, rawProtocol = '', rawPort = '') {
     withoutProto = withoutProto.replace(/^ftp:\/\//i, '')
   }
 
-  if (!protocol) {
-    protocol = 'ftp'
-  }
-
-  // Strip any trailing path segments accidentally appended to FTP_SERVER
+  // Strip any trailing path segments accidentally included in FTP_SERVER
   const hostPortPart = withoutProto.split('/')[0].trim()
   let host = hostPortPart
-  let port = Number.parseInt(String(rawPort || '').trim(), 10)
-  if (Number.isNaN(port) || port <= 0) {
-    port = protocol === 'ftps-legacy' ? 990 : 21
-  }
+  let explicitPort = Number.parseInt(String(rawPort || '').trim(), 10)
 
   const colonIdx = hostPortPart.lastIndexOf(':')
   if (colonIdx > 0) {
-    const candidatePort = Number.parseInt(hostPortPart.slice(colonIdx + 1), 10)
-    if (!Number.isNaN(candidatePort) && candidatePort > 0) {
+    const parsedFromHost = Number.parseInt(hostPortPart.slice(colonIdx + 1), 10)
+    if (!Number.isNaN(parsedFromHost) && parsedFromHost > 0) {
       host = hostPortPart.slice(0, colonIdx)
-      port = candidatePort
+      if (Number.isNaN(explicitPort) || explicitPort <= 0) {
+        explicitPort = parsedFromHost
+      }
     }
   }
+
+  // Auto-detect Hostinger SFTP when port 65002 or 22 is configured
+  if (!protocol) {
+    if (explicitPort === HOSTINGER_SFTP_PORT || explicitPort === 22) {
+      protocol = 'sftp'
+    } else {
+      protocol = 'ftp'
+    }
+  }
+
+  const port =
+    !Number.isNaN(explicitPort) && explicitPort > 0
+      ? explicitPort
+      : protocol === 'sftp'
+      ? HOSTINGER_SFTP_PORT
+      : protocol === 'ftps-legacy'
+      ? 990
+      : 21
 
   return { host, port, protocol }
 }
 
 /**
- * Resolves a hostname to its IPv4 address so FTP control & PASV sockets never hang on IPv6.
+ * Joins POSIX remote paths cleanly without double slashes.
  */
-async function resolveIpv4Host(hostname) {
+export function normalizeRemoteServerDir(rawDir) {
+  const trimmed = String(rawDir || '').trim().replace(/\\/g, '/')
+  if (!trimmed || trimmed === '.' || trimmed === './') {
+    return ''
+  }
+  return trimmed.replace(/\/+$/, '')
+}
+
+/**
+ * Generates a deterministic lftp batch script that:
+ *   1. Configures IPv4, classic PASV (no EPSV), keepalive retries, and hidden-file listing
+ *   2. Uploads root files, .htaccess, and .well-known/assetlinks.json WITHOUT deleting Hostinger files
+ *   3. Mirrors assets/, jobs/, and blog/ WITH `--delete` so expired job directories are pruned cleanly
+ */
+export function generateLftpScript({
+  host,
+  port,
+  protocol,
+  sslMode = 'plain', // 'plain' | 'tls-optional' | 'tls-required' | 'sftp'
+  user,
+  password,
+  remoteDir = '',
+  localDir,
+  existingLocalManagedDirs = MANAGED_CLEANUP_DIRS,
+  hasHtaccess = true,
+  hasAssetlinks = true,
+}) {
+  const lines = [
+    'set cmd:fail-exit yes',
+    'set net:timeout 25',
+    'set net:max-retries 3',
+    'set net:reconnect-interval-base 3',
+    'set net:reconnect-interval-multiplier 1',
+    'set dns:order "inet"',
+  ]
+
+  let targetUrl
+  if (protocol === 'sftp' || sslMode === 'sftp') {
+    lines.push('set sftp:auto-confirm yes')
+    lines.push('set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=no -o ConnectTimeout=20"')
+    targetUrl = `sftp://${host}:${port}`
+  } else {
+    lines.push('set ftp:passive-mode yes')
+    lines.push('set ftp:prefer-epsv no')
+    lines.push('set ftp:list-options -a')
+    lines.push('set ftp:use-feat yes')
+
+    if (sslMode === 'plain') {
+      lines.push('set ftp:ssl-allow no')
+    } else if (sslMode === 'tls-required') {
+      lines.push('set ftp:ssl-allow yes')
+      lines.push('set ftp:ssl-force yes')
+      lines.push('set ftp:ssl-protect-data yes')
+      lines.push('set ssl:verify-certificate no')
+      lines.push('set ssl:check-hostname no')
+    } else {
+      // tls-optional: allow control-channel TLS if offered, keep data channel firewall-friendly
+      lines.push('set ftp:ssl-allow yes')
+      lines.push('set ftp:ssl-force no')
+      lines.push('set ftp:ssl-protect-data no')
+      lines.push('set ssl:verify-certificate no')
+      lines.push('set ssl:check-hostname no')
+    }
+
+    const scheme = protocol === 'ftps-legacy' ? 'ftps' : 'ftp'
+    targetUrl = `${scheme}://${host}:${port}`
+  }
+
+  lines.push(
+    `open -u "${escapeLftpQuoted(user)}","${escapeLftpQuoted(password)}" "${escapeLftpQuoted(targetUrl)}"`
+  )
+
+  const cleanRemoteDir = normalizeRemoteServerDir(remoteDir)
+  const isSftpMode = protocol === 'sftp' || sslMode === 'sftp'
+  if (cleanRemoteDir && cleanRemoteDir !== '/') {
+    lines.push('set cmd:fail-exit no')
+    lines.push(`mkdir -pf "${escapeLftpQuoted(cleanRemoteDir)}"`)
+    lines.push('set cmd:fail-exit yes')
+    lines.push(`cd "${escapeLftpQuoted(cleanRemoteDir)}"`)
+  } else if (cleanRemoteDir === '/') {
+    lines.push('cd /')
+  } else if (isSftpMode) {
+    // On Hostinger SFTP (port 65002), home dir is /home/uXXXX; enter the domain's public_html automatically
+    lines.push('set cmd:fail-exit no')
+    lines.push('cd "domains/castallioone.com/public_html" || cd "public_html"')
+    lines.push('set cmd:fail-exit yes')
+  }
+  lines.push('pwd')
+
+  // Silently clean legacy sync state files if present
+  lines.push('set cmd:fail-exit no')
+  for (const legacy of LEGACY_STATE_FILES) {
+    lines.push(`rm -f "${escapeLftpQuoted(legacy)}"`)
+  }
+  lines.push('set cmd:fail-exit yes')
+
+  const posixLocalRoot = localDir.replace(/\\/g, '/').replace(/\/+$/, '')
+
+  // Pass 1: Root static files & .well-known (NO --delete so Hostinger SSL acme-challenge & root files stay untouched)
+  lines.push(
+    `mirror --reverse --verbose --parallel=3 --ignore-time` +
+      ` --exclude "^assets/" --exclude "^jobs/" --exclude "^blog/"` +
+      ` "${escapeLftpQuoted(posixLocalRoot)}/" .`
+  )
+
+  // Guarantee critical hidden/dot files are always uploaded explicitly
+  if (hasHtaccess) {
+    lines.push(`put -O . "${escapeLftpQuoted(`${posixLocalRoot}/.htaccess`)}"`)
+  }
+  if (hasAssetlinks) {
+    lines.push('set cmd:fail-exit no')
+    lines.push('mkdir -pf ".well-known"')
+    lines.push('set cmd:fail-exit yes')
+    lines.push(
+      `put -O .well-known "${escapeLftpQuoted(`${posixLocalRoot}/.well-known/assetlinks.json`)}"`
+    )
+  }
+
+  // Pass 2: Build-managed subdirectories WITH --delete (prunes expired /jobs/<state>/<city>/<role> cleanly in C)
+  for (const subdir of existingLocalManagedDirs) {
+    lines.push('set cmd:fail-exit no')
+    lines.push(`mkdir -pf "${escapeLftpQuoted(subdir)}"`)
+    lines.push('set cmd:fail-exit yes')
+    lines.push(
+      `mirror --reverse --delete --verbose --parallel=3 --ignore-time` +
+        ` "${escapeLftpQuoted(`${posixLocalRoot}/${subdir}`)}/" "${escapeLftpQuoted(subdir)}"`
+    )
+  }
+
+  lines.push('bye')
+  return lines.join('\n') + '\n'
+}
+
+/**
+ * Resolves a hostname to its IPv4 A-record address.
+ */
+async function resolveIpv4(hostname) {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {
     return hostname
   }
   try {
     const res = await dns.promises.lookup(hostname, { family: 4 })
-    if (res?.address) {
-      return res.address
-    }
+    if (res?.address) return res.address
   } catch (err) {
-    console.warn(`[ftp-deploy] IPv4 DNS lookup note for ${hostname}: ${err.message}`)
+    console.warn(`[deploy] IPv4 lookup note for ${hostname}: ${err.message}`)
   }
   return hostname
 }
 
 /**
- * Joins POSIX remote FTP paths cleanly without double slashes.
+ * Performs a fast TCP + greeting banner probe against host:port so network/firewall blocks
+ * are diagnosed immediately instead of hanging silently for minutes.
  */
-export function joinRemotePosix(baseDir, relPosix = '') {
-  const cleanBase = !baseDir || baseDir === '.' || baseDir === './'
-    ? '/'
-    : ('/' + String(baseDir).replace(/\\/g, '/')).replace(/\/+/g, '/').replace(/\/$/, '') || '/'
+function probeTcpBanner(host, port, timeoutMs = 10_000) {
+  return new Promise((resolve) => {
+    const startedAt = Date.now()
+    let tcpConnected = false
+    let banner = ''
+    let settled = false
 
-  const cleanRel = String(relPosix || '')
-    .replace(/\\/g, '/')
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
+    const socket = net.createConnection({ host, port, family: 4 })
+    socket.setTimeout(timeoutMs)
 
-  if (!cleanRel) return cleanBase
-  return cleanBase === '/' ? `/${cleanRel}` : `${cleanBase}/${cleanRel}`
-}
-
-/**
- * Computes path depth for sorting directories strictly deepest-first (bottom-up) during RMD cleanup.
- */
-export function getPosixDepth(relPosix) {
-  const clean = String(relPosix || '').replace(/^\/+|\/+$/g, '')
-  if (!clean) return 0
-  return clean.split('/').length
-}
-
-/**
- * Returns true if an FTP error is a 550 "No such file or directory" / missing path response.
- */
-export function isFtpIgnorableDeleteError(err) {
-  if (!err) return false
-  const code = Number(err.code)
-  const msg = String(err.message || '')
-  return code === 550 || /\b550\b/.test(msg)
-}
-
-/**
- * Plans uploads and safe bottom-up deletions.
- */
-export function buildSyncPlan({
-  localFiles,
-  localDirs,
-  prevManifestFiles = {},
-  remoteManagedTree = { files: new Set(), dirs: new Set() },
-  remoteRootFiles = new Set(),
-}) {
-  const filesToUpload = []
-
-  for (const [relPath, meta] of localFiles.entries()) {
-    const prevHash = prevManifestFiles[relPath]
-    const topSegment = relPath.includes('/') ? relPath.split('/')[0] : ''
-    const isInManagedSubdir = MANAGED_CLEANUP_DIRS.includes(topSegment)
-
-    const existsRemotely = isInManagedSubdir
-      ? remoteManagedTree.files.has(relPath)
-      : !relPath.includes('/')
-      ? remoteRootFiles.has(relPath)
-      : true
-
-    if (!prevHash || prevHash !== meta.sha256 || !existsRemotely) {
-      filesToUpload.push({ relPath, ...meta })
-    }
-  }
-
-  filesToUpload.sort((a, b) => a.relPath.localeCompare(b.relPath))
-
-  const filesToDelete = []
-  for (const remoteFile of remoteManagedTree.files) {
-    if (!localFiles.has(remoteFile)) {
-      filesToDelete.push(remoteFile)
-    }
-  }
-  filesToDelete.sort((a, b) => getPosixDepth(b) - getPosixDepth(a) || a.localeCompare(b))
-
-  const dirsToDelete = []
-  for (const remoteDir of remoteManagedTree.dirs) {
-    if (!localDirs.has(remoteDir) && !MANAGED_CLEANUP_DIRS.includes(remoteDir)) {
-      dirsToDelete.push(remoteDir)
-    }
-  }
-  dirsToDelete.sort((a, b) => getPosixDepth(b) - getPosixDepth(a) || b.localeCompare(a))
-
-  return {
-    filesToUpload,
-    filesToDelete,
-    dirsToDelete,
-  }
-}
-
-/**
- * Recursively scans local dist directory and computes SHA-256 hashes.
- */
-async function scanLocalDirectory(rootDir) {
-  const localFiles = new Map()
-  const localDirs = new Set()
-
-  async function walk(currentAbs, relPrefix) {
-    const entries = await fs.readdir(currentAbs, { withFileTypes: true })
-    for (const entry of entries) {
-      if (entry.name === MANIFEST_FILENAME || LEGACY_STATE_FILES.includes(entry.name)) {
-        continue
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      try {
+        socket.destroy()
+      } catch {
+        // ignore
       }
-      const absPath = path.join(currentAbs, entry.name)
-      const relPosix = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
+      resolve(result)
+    }
 
-      if (entry.isDirectory()) {
-        localDirs.add(relPosix)
-        await walk(absPath, relPosix)
-      } else if (entry.isFile()) {
-        const buf = await fs.readFile(absPath)
-        const sha256 = crypto.createHash('sha256').update(buf).digest('hex')
-        localFiles.set(relPosix, {
-          absPath,
-          sha256,
-          size: buf.byteLength,
+    socket.on('connect', () => {
+      tcpConnected = true
+    })
+
+    socket.on('data', (chunk) => {
+      banner += chunk.toString('utf8')
+      if (banner.includes('\n')) {
+        finish({
+          ok: true,
+          tcpConnected: true,
+          latencyMs: Date.now() - startedAt,
+          banner: banner.split(/\r?\n/)[0].trim().slice(0, 120),
         })
       }
-    }
-  }
+    })
 
-  await walk(rootDir, '')
-  return { localFiles, localDirs }
-}
-
-/**
- * Recursively lists files and directories inside a specific managed remote directory.
- */
-async function scanRemoteManagedSubtree(client, baseRemoteDir, relSubdir, acc) {
-  const targetRemotePath = joinRemotePosix(baseRemoteDir, relSubdir)
-  let list
-  try {
-    list = await client.list(targetRemotePath)
-  } catch (err) {
-    if (isFtpIgnorableDeleteError(err)) {
-      return
-    }
-    throw err
-  }
-
-  acc.dirs.add(relSubdir)
-
-  for (const item of list) {
-    if (!item.name || item.name === '.' || item.name === '..') continue
-    const childRel = `${relSubdir}/${item.name}`
-    if (item.isDirectory) {
-      acc.dirs.add(childRel)
-      await scanRemoteManagedSubtree(client, baseRemoteDir, childRel, acc)
-    } else if (item.isFile) {
-      acc.files.add(childRel)
-    }
-  }
-}
-
-/**
- * Connects and authenticates a basic-ftp client over IPv4.
- * Follows SamKirkland/FTP-Deploy-Action protocol ordering:
- *   - Default ('ftp'): connects with secure:false first; falls back to Explicit FTPS only if server demands TLS.
- *   - Explicit ('ftps'): connects with secure:true; falls back to plain FTP only if TLS handshake fails.
- *   - Legacy ('ftps-legacy'): connects with secure:'implicit'.
- */
-async function connectFtpClient(ftpModule, config) {
-  const createIpv4Client = () => {
-    const c = new ftpModule.Client(45_000)
-    c.ftp.verbose = false
-    c.ftp.ipFamily = 4
-    return c
-  }
-
-  const secureModes =
-    config.protocol === 'ftps-legacy'
-      ? ['implicit']
-      : config.protocol === 'ftps'
-      ? [true, false]
-      : [false, true]
-
-  let lastError = null
-
-  for (const secureMode of secureModes) {
-    const client = createIpv4Client()
-    const modeLabel =
-      secureMode === 'implicit' ? 'Implicit FTPS' : secureMode === true ? 'Explicit FTPS' : 'Plain FTP'
-    try {
-      await client.access({
-        host: config.connectHost,
-        port: config.port,
-        user: config.user,
-        password: config.password,
-        secure: secureMode,
-        ...(secureMode
-          ? {
-              secureOptions: {
-                rejectUnauthorized: false,
-                servername: config.originalHost,
-              },
-            }
-          : {}),
+    socket.on('timeout', () => {
+      finish({
+        ok: tcpConnected,
+        tcpConnected,
+        latencyMs: Date.now() - startedAt,
+        banner: banner.trim().slice(0, 120),
+        reason: tcpConnected
+          ? 'TCP connected, but server did not send greeting banner within timeout'
+          : `TCP SYN timed out after ${timeoutMs}ms (port ${port} unreachable or filtered by firewall)`,
       })
-      return { client, modeLabel }
-    } catch (err) {
-      lastError = err
-      client.close()
-      if (secureModes.length > 1) {
-        console.log(`[ftp-deploy] ${modeLabel} attempt failed (${err.message}); trying next mode...`)
-      }
-    }
-  }
+    })
 
-  throw lastError || new Error('Unable to connect to FTP server')
+    socket.on('error', (err) => {
+      finish({
+        ok: false,
+        tcpConnected,
+        latencyMs: Date.now() - startedAt,
+        banner: '',
+        reason: err.message,
+      })
+    })
+  })
 }
 
 /**
- * Downloads previous SHA-256 manifest from Hostinger if available.
+ * Writes an ephemeral 0600 lftp script file, executes `lftp -f`, and always deletes the file afterward.
  */
-async function downloadRemoteManifest(client, baseRemoteDir) {
-  const chunks = []
-  const { Writable } = await import('node:stream')
-  const sink = new Writable({
-    write(chunk, _enc, cb) {
-      chunks.push(Buffer.from(chunk))
-      cb()
-    },
-  })
+async function executeLftpScript(scriptContent) {
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `castallio-lftp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.lftp`
+  )
+  await fs.writeFile(tmpFile, scriptContent, { encoding: 'utf8', mode: 0o600 })
 
   try {
-    await client.cd(baseRemoteDir)
-    await client.downloadTo(sink, MANIFEST_FILENAME)
-    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    if (parsed && typeof parsed.files === 'object' && parsed.files !== null) {
-      return parsed.files
-    }
-  } catch {
-    // First run or manifest not present yet — treat as clean slate
+    const exitCode = await new Promise((resolve, reject) => {
+      const child = spawn('lftp', ['-f', tmpFile], {
+        stdio: 'inherit',
+      })
+      child.on('error', reject)
+      child.on('close', (code) => resolve(code ?? 1))
+    })
+    return exitCode === 0
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {})
   }
-  return {}
 }
 
-/**
- * Main deployment entrypoint.
- */
-export async function runFtpDeploy() {
-  const ftpModule = await loadBasicFtp()
-
+export async function runDeploy() {
   const { host, port, protocol } = parseFtpServer(
     process.env.FTP_SERVER,
     process.env.FTP_PROTOCOL,
@@ -365,196 +360,133 @@ export async function runFtpDeploy() {
     throw new Error(`Local build directory does not exist: ${localDir}`)
   }
 
-  console.log(`[ftp-deploy] Scanning local build artifacts in ${localDir}...`)
-  const { localFiles, localDirs } = await scanLocalDirectory(localDir)
-  console.log(`[ftp-deploy] Found ${localFiles.size} local files across ${localDirs.size} directories.`)
+  const hasHtaccess = await fs
+    .access(path.join(localDir, '.htaccess'))
+    .then(() => true)
+    .catch(() => false)
+  const hasAssetlinks = await fs
+    .access(path.join(localDir, '.well-known', 'assetlinks.json'))
+    .then(() => true)
+    .catch(() => false)
 
-  const connectHost = await resolveIpv4Host(host)
-  console.log(`[ftp-deploy] Connecting to ${host} (IPv4: ${connectHost}:${port}, protocol: ${protocol})...`)
-
-  const connConfig = {
-    originalHost: host,
-    connectHost,
-    port,
-    protocol,
-    user,
-    password,
-  }
-
-  let { client, modeLabel } = await connectFtpClient(ftpModule, connConfig)
-  console.log(`[ftp-deploy] Connected via ${modeLabel}.`)
-
-  const resolveBaseDir = async (activeClient) => {
-    if (rawServerDir && rawServerDir !== '.' && rawServerDir !== './') {
-      await activeClient.ensureDir(rawServerDir)
+  const existingLocalManagedDirs = []
+  for (const subdir of MANAGED_CLEANUP_DIRS) {
+    const subStat = await fs.stat(path.join(localDir, subdir)).catch(() => null)
+    if (subStat?.isDirectory()) {
+      existingLocalManagedDirs.push(subdir)
     }
-    return await activeClient.pwd()
   }
 
-  const reconnect = async () => {
-    try {
-      client.close()
-    } catch {
-      // ignore close errors
-    }
-    const next = await connectFtpClient(ftpModule, connConfig)
-    client = next.client
-    return await resolveBaseDir(client)
+  let targetHost = await resolveIpv4(host)
+  let targetPort = port
+  let targetProtocol = protocol
+
+  console.log(`[deploy] Running TCP preflight check on ${targetHost}:${targetPort} (${targetProtocol})...`)
+  let probe = await probeTcpBanner(targetHost, targetPort, 10_000)
+
+  // Retry once after 3s if initial TCP packet dropped transiently
+  if (!probe.ok) {
+    console.warn(`[deploy] Initial preflight notice: ${probe.reason}. Retrying in 3s...`)
+    await new Promise((r) => setTimeout(r, 3000))
+    probe = await probeTcpBanner(targetHost, targetPort, 12_000)
   }
 
-  const withRetry = async (label, fn) => {
-    let lastErr
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        return await fn()
-      } catch (err) {
-        lastErr = err
-        console.warn(`[ftp-deploy] Retry ${attempt}/3 for ${label}: ${err.message}`)
-        if (attempt < 3) {
-          await new Promise((r) => setTimeout(r, 1200 * attempt))
-          baseRemoteDir = await reconnect()
-        }
+  // Fallback 1: If FTP_SERVER was bare domain (e.g. castallioone.com), try ftp.castallioone.com
+  if (!probe.ok && targetProtocol !== 'sftp') {
+    const altFtpHost = await resolveIpv4('ftp.castallioone.com')
+    if (altFtpHost && altFtpHost !== targetHost) {
+      console.log(`[deploy] Probing alternate FTP hostname (${altFtpHost}:${targetPort})...`)
+      const altProbe = await probeTcpBanner(altFtpHost, targetPort, 10_000)
+      if (altProbe.ok) {
+        targetHost = altFtpHost
+        probe = altProbe
       }
     }
-    throw lastErr
   }
 
-  let baseRemoteDir = await resolveBaseDir(client)
-  console.log(`[ftp-deploy] Target remote base directory: ${baseRemoteDir}`)
-
-  try {
-    // 1. Read previous manifest & inspect live remote root + managed trees
-    const prevManifestFiles = await downloadRemoteManifest(client, baseRemoteDir)
-
-    const remoteRootFiles = new Set()
-    const rootListing = await withRetry('list root', async () => {
-      await client.cd(baseRemoteDir)
-      return await client.list(baseRemoteDir)
-    })
-    const existingTopDirs = new Set()
-    for (const item of rootListing) {
-      if (item.isFile) remoteRootFiles.add(item.name)
-      if (item.isDirectory) existingTopDirs.add(item.name)
-    }
-
-    const remoteManagedTree = { files: new Set(), dirs: new Set() }
-    for (const managedDir of MANAGED_CLEANUP_DIRS) {
-      if (existingTopDirs.has(managedDir)) {
-        await withRetry(`scan remote ${managedDir}/`, async () => {
-          await client.cd(baseRemoteDir)
-          await scanRemoteManagedSubtree(client, baseRemoteDir, managedDir, remoteManagedTree)
-        })
-      }
-    }
-
-    // 2. Build deterministic sync plan
-    const plan = buildSyncPlan({
-      localFiles,
-      localDirs,
-      prevManifestFiles,
-      remoteManagedTree,
-      remoteRootFiles,
-    })
-
+  // Fallback 2: If port 21 is blocked/filtered by firewall, check Hostinger SFTP port 65002!
+  if (!probe.ok && targetPort === 21) {
     console.log(
-      `[ftp-deploy] Sync plan: ${plan.filesToUpload.length} to upload, ${plan.filesToDelete.length} stale files to delete, ${plan.dirsToDelete.length} stale directories to prune.`
+      `[deploy] Port 21 unreachable (${probe.reason}). Checking Hostinger SSH/SFTP port ${HOSTINGER_SFTP_PORT} on ${targetHost}...`
     )
-
-    // 3. Upload new/modified files
-    const ensuredDirs = new Set()
-    let uploadedCount = 0
-
-    for (const file of plan.filesToUpload) {
-      const slashIdx = file.relPath.lastIndexOf('/')
-      const relDir = slashIdx >= 0 ? file.relPath.slice(0, slashIdx) : ''
-      const fileName = slashIdx >= 0 ? file.relPath.slice(slashIdx + 1) : file.relPath
-      const targetRemoteDir = joinRemotePosix(baseRemoteDir, relDir)
-
-      await withRetry(`upload ${file.relPath}`, async () => {
-        if (!ensuredDirs.has(targetRemoteDir)) {
-          await client.cd(baseRemoteDir)
-          if (relDir) {
-            await client.ensureDir(targetRemoteDir)
-          }
-          ensuredDirs.add(targetRemoteDir)
-        } else {
-          await client.cd(targetRemoteDir)
-        }
-        await client.uploadFrom(file.absPath, fileName)
-      })
-
-      uploadedCount++
-      if (uploadedCount % 25 === 0 || uploadedCount === plan.filesToUpload.length) {
-        console.log(`[ftp-deploy] Uploaded ${uploadedCount}/${plan.filesToUpload.length} files...`)
-      }
+    const sftpProbe = await probeTcpBanner(targetHost, HOSTINGER_SFTP_PORT, 10_000)
+    if (sftpProbe.ok) {
+      console.log(
+        `[deploy] Port ${HOSTINGER_SFTP_PORT} is OPEN (${sftpProbe.latencyMs}ms, banner: ${sftpProbe.banner})! Switching to SFTP...`
+      )
+      targetPort = HOSTINGER_SFTP_PORT
+      targetProtocol = 'sftp'
+      probe = sftpProbe
     }
+  }
 
-    // 4. Delete stale files in managed folders (550 missing is always ignored cleanly)
-    for (const staleFile of plan.filesToDelete) {
-      const remoteFilePath = joinRemotePosix(baseRemoteDir, staleFile)
-      try {
-        await client.cd(baseRemoteDir)
-        await client.remove(remoteFilePath)
-        console.log(`[ftp-deploy] Deleted stale file: ${staleFile}`)
-      } catch (err) {
-        if (!isFtpIgnorableDeleteError(err)) {
-          console.warn(`[ftp-deploy] Warning deleting file ${staleFile}: ${err.message}`)
-        }
-      }
-    }
+  if (probe.ok) {
+    console.log(
+      `[deploy] Preflight OK (${probe.latencyMs}ms)${probe.banner ? ` — Banner: ${probe.banner}` : ''}`
+    )
+  } else {
+    console.error(
+      `\n[deploy] NETWORK PREFLIGHT WARNING: Neither FTP port ${port} nor Hostinger SFTP port ${HOSTINGER_SFTP_PORT} responded on ${targetHost}.\n` +
+        `Reason: ${probe.reason}\n` +
+        `How to verify in Hostinger hPanel:\n` +
+        `  1. Open hPanel -> Websites -> Manage (castallioone.com) -> Files -> FTP Accounts.\n` +
+        `  2. Confirm "FTP Status" is Active and compare the "FTP IP" shown there against your GitHub Secret FTP_SERVER (currently resolving to ${targetHost}).\n` +
+        `  3. Alternatively, enable "SSH Access" in hPanel (port 65002) and set GitHub Secret FTP_SERVER to sftp://<HOSTINGER_IP>:65002 using your main hosting username & password.\n`
+    )
+  }
 
-    // 5. Prune stale directories STRICTLY BOTTOM-UP using single-dir RMD (never recursive parent-first!)
-    for (const staleDir of plan.dirsToDelete) {
-      const remoteDirPath = joinRemotePosix(baseRemoteDir, staleDir)
-      try {
-        await client.cd(baseRemoteDir)
-        await client.send(`RMD ${remoteDirPath}`)
-        console.log(`[ftp-deploy] Removed stale directory: ${staleDir}`)
-      } catch (err) {
-        if (!isFtpIgnorableDeleteError(err)) {
-          console.warn(`[ftp-deploy] Note skipping directory ${staleDir}: ${err.message}`)
-        }
-      }
-    }
+  const attempts =
+    targetProtocol === 'sftp'
+      ? [{ label: `SFTP (${targetHost}:${targetPort})`, sslMode: 'sftp' }]
+      : targetProtocol === 'ftps'
+      ? [
+          { label: 'Explicit FTPS (required)', sslMode: 'tls-required' },
+          { label: 'Explicit FTPS (control-only TLS)', sslMode: 'tls-optional' },
+          { label: 'Plain FTP', sslMode: 'plain' },
+        ]
+      : [
+          { label: 'Plain FTP (IPv4 classic PASV)', sslMode: 'plain' },
+          { label: 'FTPS (control-only TLS, classic PASV)', sslMode: 'tls-optional' },
+          { label: 'Explicit FTPS (full TLS)', sslMode: 'tls-required' },
+        ]
 
-    // 6. Remove legacy FTP-Deploy-Action sync state files if still present
-    for (const legacyFile of LEGACY_STATE_FILES) {
-      if (remoteRootFiles.has(legacyFile)) {
-        try {
-          await client.cd(baseRemoteDir)
-          await client.remove(joinRemotePosix(baseRemoteDir, legacyFile))
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    // 7. Upload updated SHA-256 manifest
-    const nextManifest = {
-      version: 1,
-      deployedAt: new Date().toISOString(),
-      files: Object.fromEntries(
-        Array.from(localFiles.entries()).map(([relPath, meta]) => [relPath, meta.sha256])
-      ),
-    }
-    const manifestBuffer = Buffer.from(JSON.stringify(nextManifest, null, 2), 'utf8')
-    await withRetry('upload deploy manifest', async () => {
-      await client.cd(baseRemoteDir)
-      await client.uploadFrom(Readable.from([manifestBuffer]), MANIFEST_FILENAME)
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i]
+    console.log(`[deploy] Starting deployment via lftp [${attempt.label}]...`)
+    const script = generateLftpScript({
+      host: targetHost,
+      port: targetPort,
+      protocol: targetProtocol,
+      sslMode: attempt.sslMode,
+      user,
+      password,
+      remoteDir: rawServerDir,
+      localDir,
+      existingLocalManagedDirs,
+      hasHtaccess,
+      hasAssetlinks,
     })
 
-    console.log('[ftp-deploy] Hostinger FTP deployment completed successfully!')
-  } finally {
-    client.close()
+    const succeeded = await executeLftpScript(script)
+    if (succeeded) {
+      console.log(`[deploy] Hostinger deployment succeeded via ${attempt.label}!`)
+      return
+    }
+
+    if (i < attempts.length - 1) {
+      console.warn(`[deploy] Attempt "${attempt.label}" exited non-zero; trying fallback mode...`)
+    }
   }
+
+  throw new Error('All lftp deployment attempts failed. Check the preflight and lftp logs above.')
 }
 
 const isMainModule =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 
 if (isMainModule) {
-  runFtpDeploy().catch((err) => {
-    console.error('[ftp-deploy] Deployment failed:', err)
+  runDeploy().catch((err) => {
+    console.error('[deploy] Deployment failed:', err.message || err)
     process.exit(1)
   })
 }
