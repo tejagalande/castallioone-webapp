@@ -12,17 +12,22 @@ test('parseFtpServer strips protocols, paths, and parses custom ports', () => {
   assert.deepEqual(parseFtpServer('ftp.castallioone.com'), {
     host: 'ftp.castallioone.com',
     port: 21,
-    explicitFtps: false,
+    protocol: 'ftp',
   })
   assert.deepEqual(parseFtpServer('ftp://185.20.10.5/public_html'), {
     host: '185.20.10.5',
     port: 21,
-    explicitFtps: false,
+    protocol: 'ftp',
   })
   assert.deepEqual(parseFtpServer('ftps://ftp.hostinger.com:2121/'), {
     host: 'ftp.hostinger.com',
     port: 2121,
-    explicitFtps: true,
+    protocol: 'ftps',
+  })
+  assert.deepEqual(parseFtpServer('ftp.hostinger.com', 'ftps-legacy'), {
+    host: 'ftp.hostinger.com',
+    port: 990,
+    protocol: 'ftps-legacy',
   })
 })
 
