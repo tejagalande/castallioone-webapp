@@ -1,5 +1,58 @@
 [
   {
+    "id": "bce63033-9689-4062-a57f-0f5f755b8926",
+    "title": "Sr. BIM Structural Modeler(Rebar Detailing)",
+    "category": "Structural Engineering",
+    "project_type": "Commercial, Commercial, Commercial, Commercial, Residential, Industrial, Commercial, Residential, Residential, Infrastructure, architecture model, Industrial, Institutional",
+    "project_types": [
+      "Commercial",
+      "Commercial, Commercial, Commercial, Residential, Industrial, Commercial, Residential, Residential, Infrastructure, architecture model, Industrial, Institutional"
+    ],
+    "experience": "2-5 years",
+    "work_type": "On-site",
+    "location": "Pune",
+    "locations": [
+      "Pune"
+    ],
+    "employment_type": [
+      "Full-time"
+    ],
+    "salary_min": "35000",
+    "salary_max": "45000",
+    "salary_period": "monthly",
+    "salary_input_unit": null,
+    "salary_verification_status": "pending_review",
+    "currency": "INR",
+    "number_of_openings": 1,
+    "job_description": "At UBP we are a leading BIM service provider working on diverse projects across the Sweden, UK, UAE, France, Australia, Netherlands and Canada. We specialize in delivering high-quality architectural modelling, restoration, facility management, and Scan-to-BIM services. Join our growing team of passionate professionals dedicated to shaping the future of digital construction.\n\nWe are seeking a skilled Structural Modeler with at least 2 years of hands-on experience in Autodesk Revit and BIM workflows. The candidate will be responsible for developing structural models at LOD 300 (framing) and LOD 400 (rebar), as well as extracting shop drawings when required. This role involves working on international projects, ensuring compliance with BIM standards, and collaborating with multidisciplinary teams in a dynamic, technology-driven environment.",
+    "technical_requirements": "Autodesk Revit (structural templates, rebar sets, constraints, cover settings, reinforcement/numbering settings)",
+    "responsibilities": "Develop accurate 3D structural models in Autodesk Revit at LOD 300 (framing) and LOD 400 (rebar).\n• Extract and prepare shop drawings, layouts, sections, and detailing as per project requirements.\n• Coordinate structural models with architectural and MEP disciplines to ensure clash-free \ndelivery.\n• Participate in BIM coordination meetings and resolve model-related issues.\n• Ensure compliance with project-specific BIM standards, quality requirements, and Level of Development (LOD) specifications.\n• Update and revise models based on design changes and client feedback.\n• Support engineers in producing construction documentation and deliverables.\n• Maintain model accuracy and ensure timely completion of assigned tasks.",
+    "about_us": null,
+    "status": "active",
+    "created_at": "2026-12-21T13:00:38.27+00:00",
+    "updated_at": "2026-12-21T12:57:02.884656+00:00",
+    "expires_at": "2027-01-05T13:00:38.27+00:00",
+    "employer_deadline": null,
+    "is_confidential": false,
+    "canonical_role_id": null,
+    "canonical_role_slug": null,
+    "primary_discipline_slug": null,
+    "secondary_discipline_slugs": [],
+    "normalized_city": null,
+    "normalized_city_slug": null,
+    "normalized_state": null,
+    "normalized_state_slug": null,
+    "location_verification_status": "pending_review",
+    "industry_status": "pending_review",
+    "company_id": "3c81c452-b22a-4298-88e6-7587a97908f0",
+    "company_name": "UBP.ONE",
+    "company_slug": null,
+    "company_logo_url": "https://pmqtsplqnwexxnojeezg.supabase.co/storage/v1/object/public/company-logos/ee04e817-6b16-45e2-a58a-f7883121cb6e/1793350871986_logo.PNG",
+    "company_website": "https://www.uniquescadd.com/",
+    "company_size": "51-200",
+    "is_employer_verified": false
+  },
+  {
     "id": "95e48c87-cd85-4f05-9e63-2dbea1dd73b6",
     "title": "Jr. BIM Architect",
     "category": "BIM / VDC",
