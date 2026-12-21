@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { getCompanyJobQuota, type CompanyJobQuota } from '../lib/jobQuotaService'
+import { getCompanyJobQuota, formatQuotaDate, type CompanyJobQuota } from '../lib/jobQuotaService'
 
 export interface PipelineStats {
   total: number
@@ -414,21 +414,22 @@ export function useMyJobs(onPostNewJob?: () => void) {
   const handlePauseRequisition = useCallback(
     async (id: string) => {
       try {
-        const target = requisitions.find((r) => r.id === id)
-        const newStatus = target?.status === 'active' ? 'closed' : 'active'
-        const { error } = await supabase.from('create_job_post').update({ status: newStatus }).eq('id', id)
+        const { error } = await supabase.from('create_job_post').update({ status: 'closed' }).eq('id', id)
         if (error) throw error
 
         setRequisitions((prev) =>
-          prev.map((r) => (r.id === id ? { ...r, status: newStatus } : r))
+          prev.map((r) => (r.id === id ? { ...r, status: 'closed' } : r))
         )
-        showToast(`Requisition marked as ${newStatus}.`)
+        if (companyId) {
+          void getCompanyJobQuota(companyId).then((q) => setJobQuota(q))
+        }
+        showToast('Requisition paused and moved to closed archive.')
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Error updating status'
         showToast(msg)
       }
     },
-    [requisitions, showToast]
+    [companyId, showToast]
   )
 
   const handleCloseRequisition = useCallback(
@@ -525,19 +526,66 @@ export function useMyJobs(onPostNewJob?: () => void) {
     async (id: string) => {
       try {
         let activePlanId = jobQuota?.planId || 'free'
+        let currentQuota = jobQuota
         if (companyId) {
-          const quota = await getCompanyJobQuota(companyId)
-          setJobQuota(quota)
-          activePlanId = quota.planId || 'free'
-          if (quota.isLimitReached) {
+          currentQuota = await getCompanyJobQuota(companyId)
+          setJobQuota(currentQuota)
+          activePlanId = currentQuota.planId || 'free'
+          if (
+            currentQuota.jobPostLimit !== null &&
+            currentQuota.activeJobsCount >= currentQuota.jobPostLimit
+          ) {
             showToast(
-              `Cannot re-open: Plan limit of ${quota.jobPostLimit} active jobs reached (${quota.activeJobsCount} live). Please close an active job or upgrade your subscription plan.`
+              `Cannot re-open: Plan limit of ${currentQuota.jobPostLimit} active job${currentQuota.jobPostLimit === 1 ? '' : 's'} reached (${currentQuota.activeJobsCount} live). Please close an active job or upgrade your subscription plan.`
             )
             return
           }
         }
 
-        const validityDays = activePlanId === 'free' ? 15 : 30
+        // On Free Plan, prevent extending a job beyond its original 15-day active window
+        // so re-opening cannot be used to bypass the 30-day new-post cooldown.
+        if (activePlanId === 'free') {
+          const { data: existingJob } = await supabase
+            .from('create_job_post')
+            .select('created_at, expires_at')
+            .eq('id', id)
+            .maybeSingle()
+
+          const createdMs = existingJob?.created_at ? new Date(existingJob.created_at).getTime() : NaN
+          const maxFreeExpiryMs = !Number.isNaN(createdMs)
+            ? createdMs + 15 * 24 * 60 * 60 * 1000
+            : NaN
+
+          if (!Number.isNaN(maxFreeExpiryMs) && Date.now() >= maxFreeExpiryMs) {
+            const unlockHint = currentQuota?.nextEligiblePostAt
+              ? ` You can post a new free job on ${formatQuotaDate(currentQuota.nextEligiblePostAt)}, or upgrade your plan.`
+              : ' Please post a new free job (eligible 30 days after previous creation) or upgrade your plan.'
+            showToast(`Free Plan 15-day active validity for this post has ended.${unlockHint}`)
+            return
+          }
+
+          const preservedExpiresAt = !Number.isNaN(maxFreeExpiryMs)
+            ? new Date(maxFreeExpiryMs).toISOString()
+            : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString()
+
+          const { error } = await supabase
+            .from('create_job_post')
+            .update({ status: 'active', expires_at: preservedExpiresAt })
+            .eq('id', id)
+          if (error) throw error
+
+          if (companyId) {
+            void getCompanyJobQuota(companyId).then((q) => setJobQuota(q))
+          }
+
+          setRequisitions((prev) =>
+            prev.map((r) => (r.id === id ? { ...r, status: 'active' } : r))
+          )
+          showToast('Requisition re-opened for the remainder of its 15-day Free Plan validity window.')
+          return
+        }
+
+        const validityDays = 30
         const newExpiresAt = new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000).toISOString()
         const { error } = await supabase
           .from('create_job_post')
@@ -558,7 +606,7 @@ export function useMyJobs(onPostNewJob?: () => void) {
         showToast(msg)
       }
     },
-    [companyId, showToast]
+    [companyId, jobQuota, showToast]
   )
 
   const handleExportLedger = useCallback(

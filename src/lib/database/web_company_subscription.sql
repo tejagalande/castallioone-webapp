@@ -18,6 +18,7 @@ DECLARE
     v_actual_jobs_count integer := 0;
     v_effective_jobs_posted integer := 0;
     v_effective_limit integer;
+    v_last_job_created_at timestamptz := NULL;
     v_txns jsonb;
     v_result jsonb;
 BEGIN
@@ -53,16 +54,28 @@ BEGIN
     -- Always initialize v_plan so the record is never unassigned
     SELECT * INTO v_plan FROM subscription_plans WHERE id = 'free' LIMIT 1;
 
-    -- Count actual non-draft jobs in create_job_post
+    -- Latest non-draft job creation timestamp for this company/owner
+    SELECT max(jp.created_at)
+    INTO v_last_job_created_at
+    FROM create_job_post jp
+    WHERE (jp.company_id = v_company_id OR jp.posted_by = v_user_id)
+      AND COALESCE(lower(trim(jp.status)), 'active') != 'draft';
+
+    -- Count actual non-draft jobs in create_job_post (rolling 30-day window for Free Plan)
     SELECT count(*)
     INTO v_actual_jobs_count
     FROM create_job_post jp
     WHERE (jp.company_id = v_company_id OR jp.posted_by = v_user_id)
       AND COALESCE(lower(trim(jp.status)), 'active') != 'draft'
       AND (
-          (COALESCE(v_sub.plan_id, 'free') = 'free' AND (jp.created_at IS NULL OR jp.created_at >= date_trunc('month', now())))
+          (
+              (COALESCE(v_sub.plan_id, 'free') = 'free' OR (v_sub.expires_at IS NOT NULL AND v_sub.expires_at <= now()))
+              AND jp.created_at IS NOT NULL
+              AND jp.created_at > (now() - interval '30 days')
+          )
           OR (
               COALESCE(v_sub.plan_id, 'free') != 'free'
+              AND (v_sub.expires_at IS NULL OR v_sub.expires_at > now())
               AND (v_sub.started_at IS NULL OR jp.created_at IS NULL OR jp.created_at >= v_sub.started_at)
           )
       );

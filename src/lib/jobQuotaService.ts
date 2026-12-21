@@ -1,14 +1,21 @@
 import { supabase } from './supabase'
 
+export const FREE_PLAN_COOLDOWN_DAYS = 30
+const FREE_PLAN_COOLDOWN_MS = FREE_PLAN_COOLDOWN_DAYS * 24 * 60 * 60 * 1000
+
 export interface CompanyJobQuota {
   companyId: string
   planId: string
   planName: string
   jobPostLimit: number | null // null = unlimited
   totalJobsCount: number
+  lifetimeNonDraftJobsCount: number
   activeJobsCount: number
   remainingJobs: number | null // null = unlimited
   isLimitReached: boolean
+  lastJobCreatedAt: string | null
+  nextEligiblePostAt: string | null
+  cooldownDaysRemaining: number
 }
 
 export const PLAN_JOB_LIMITS: Record<string, number | null> = {
@@ -32,8 +39,25 @@ export const PLAN_DISPLAY_NAMES: Record<string, string> = {
 }
 
 /**
+ * Formats an ISO timestamp into a clean Indian locale date (e.g. "07 Jan 2027").
+ */
+export function formatQuotaDate(isoDate?: string | null): string {
+  if (!isoDate) return ''
+  const parsed = new Date(isoDate)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+/**
  * Calculates and returns the live job posting quota for a company.
- * Compares total jobs posted against the company's active subscription tier.
+ * - Free Plan: allows 1 new job post at a time, and the next free job can only be posted
+ *   after completing 30 full days from the previous published job's created_at date.
+ * - Paid Plans: compares non-draft jobs created since subscription started_at against plan tier limit
+ *   (automatically falling back to Free Plan if expires_at has passed).
  */
 export async function getCompanyJobQuota(
   companyId: string,
@@ -44,6 +68,7 @@ export async function getCompanyJobQuota(
   let jobPostLimit: number | null = 1
   let trackedJobsPosted = 0
   let subStartedAt: string | null = null
+  let subExpiresAt: string | null = null
   let resolvedUserId = ownerUserId || null
   let resolvedCompanyId = companyId || ''
 
@@ -80,6 +105,7 @@ export async function getCompanyJobQuota(
       planName = sub.plan_name || PLAN_DISPLAY_NAMES[planId] || 'Free Plan'
       trackedJobsPosted = typeof sub.jobs_posted === 'number' ? sub.jobs_posted : 0
       subStartedAt = sub.started_at || null
+      subExpiresAt = sub.expires_at || null
 
       if (planId === 'unlimited') {
         jobPostLimit = null
@@ -92,7 +118,7 @@ export async function getCompanyJobQuota(
       // 2. Fallback: Query company_subscriptions directly
       const { data: sub } = await supabase
         .from('company_subscriptions')
-        .select('plan_id, jobs_posted, is_active, started_at')
+        .select('plan_id, jobs_posted, is_active, started_at, expires_at')
         .eq('company_id', resolvedCompanyId)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
@@ -104,6 +130,7 @@ export async function getCompanyJobQuota(
         planName = PLAN_DISPLAY_NAMES[planId] || `${planId.toUpperCase()} Plan`
         trackedJobsPosted = typeof sub.jobs_posted === 'number' ? sub.jobs_posted : 0
         subStartedAt = sub.started_at || null
+        subExpiresAt = sub.expires_at || null
         jobPostLimit = PLAN_JOB_LIMITS[planId] !== undefined ? PLAN_JOB_LIMITS[planId] : 1
       }
     }
@@ -111,11 +138,25 @@ export async function getCompanyJobQuota(
     console.warn('Failed to load subscription quota from RPC, falling back to defaults:', err)
   }
 
-  // 3. Count published jobs (non-drafts) in create_job_post
-  // Note: We fetch rows and filter in JS because in SQL `status != 'draft'` excludes rows where `status IS NULL`,
-  // and jobs may be linked via `company_id` or `posted_by`.
+  // Ensure expired paid plans fall back cleanly to Free Plan rules
+  if (planId !== 'free' && subExpiresAt) {
+    const expMs = new Date(subExpiresAt).getTime()
+    if (!Number.isNaN(expMs) && expMs <= Date.now()) {
+      planId = 'free'
+      planName = PLAN_DISPLAY_NAMES.free
+      jobPostLimit = 1
+      subStartedAt = null
+    }
+  }
+
+  // 3. Evaluate published (non-draft) jobs in create_job_post
   let publishedCount = 0
+  let lifetimeNonDraftJobsCount = 0
   let activeJobsCount = 0
+  let lastJobCreatedAt: string | null = null
+  let nextEligiblePostAt: string | null = null
+  let cooldownDaysRemaining = 0
+
   try {
     let jobsQuery = supabase
       .from('create_job_post')
@@ -137,27 +178,57 @@ export async function getCompanyJobQuota(
         return normalizedStatus !== 'draft'
       })
 
+      lifetimeNonDraftJobsCount = nonDraftRows.length
+
       activeJobsCount = nonDraftRows.filter((row) => {
         const normalizedStatus = (row.status || 'active').trim().toLowerCase()
         return normalizedStatus === 'active'
       }).length
 
+      // Find the most recent published job's created_at timestamp
+      let latestCreatedMs = -1
+      for (const row of nonDraftRows) {
+        if (row.created_at) {
+          const ts = new Date(row.created_at).getTime()
+          if (!Number.isNaN(ts) && ts > latestCreatedMs) {
+            latestCreatedMs = ts
+            lastJobCreatedAt = new Date(ts).toISOString()
+          }
+        }
+      }
+
       if (planId === 'free') {
-        const now = new Date()
-        const monthStartMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-        const monthRows = nonDraftRows.filter((row) => {
-          if (!row.created_at) return true
+        // Strict rolling 30-day rule: user can post a new job ONLY after completing
+        // 30 full days from the previous published job's date of creation.
+        const nowMs = Date.now()
+        const rollingWindowStartMs = nowMs - FREE_PLAN_COOLDOWN_MS
+
+        const recent30DayRows = nonDraftRows.filter((row) => {
+          if (!row.created_at) return false
           const createdMs = new Date(row.created_at).getTime()
-          return isNaN(createdMs) || createdMs >= monthStartMs
+          return !Number.isNaN(createdMs) && createdMs > rollingWindowStartMs
         })
-        publishedCount = monthRows.length
+
+        publishedCount = recent30DayRows.length
+
+        if (latestCreatedMs > 0) {
+          const unlockMs = latestCreatedMs + FREE_PLAN_COOLDOWN_MS
+          if (nowMs < unlockMs) {
+            nextEligiblePostAt = new Date(unlockMs).toISOString()
+            cooldownDaysRemaining = Math.max(1, Math.ceil((unlockMs - nowMs) / (24 * 60 * 60 * 1000)))
+            // Guarantee publishedCount reflects the active cooldown block
+            if (publishedCount < 1) {
+              publishedCount = 1
+            }
+          }
+        }
       } else if (subStartedAt) {
         const subStartMs = new Date(subStartedAt).getTime()
-        if (!isNaN(subStartMs)) {
+        if (!Number.isNaN(subStartMs)) {
           const cycleRows = nonDraftRows.filter((row) => {
             if (!row.created_at) return true
             const createdMs = new Date(row.created_at).getTime()
-            return isNaN(createdMs) || createdMs >= subStartMs
+            return Number.isNaN(createdMs) || createdMs >= subStartMs
           })
           publishedCount = cycleRows.length
         } else {
@@ -171,11 +242,9 @@ export async function getCompanyJobQuota(
     console.warn('Failed to count jobs in create_job_post:', err)
   }
 
-  // Evaluate strictly against published non-draft jobs in current billing period
-  // so stale lifetime counters or pre-subscription jobs never block the plan allowance.
   const totalJobsCount = publishedCount
 
-  // If the tracked jobs_posted count in company_subscriptions is out of sync, synchronize it
+  // Synchronize company_subscriptions.jobs_posted if drifted
   if (resolvedCompanyId && typeof trackedJobsPosted === 'number' && trackedJobsPosted !== publishedCount) {
     void Promise.resolve(
       supabase
@@ -190,9 +259,15 @@ export async function getCompanyJobQuota(
     })
   }
 
-  // Evaluation is based on TOTAL jobs posted against plan limit
-  const isLimitReached = jobPostLimit !== null && totalJobsCount >= jobPostLimit
-  const remainingJobs = jobPostLimit !== null ? Math.max(0, jobPostLimit - totalJobsCount) : null
+  const isFreeCooldownActive = planId === 'free' && nextEligiblePostAt !== null
+  const isLimitReached =
+    isFreeCooldownActive || (jobPostLimit !== null && totalJobsCount >= jobPostLimit)
+  const remainingJobs =
+    jobPostLimit !== null
+      ? isFreeCooldownActive
+        ? 0
+        : Math.max(0, jobPostLimit - totalJobsCount)
+      : null
 
   return {
     companyId: resolvedCompanyId,
@@ -200,8 +275,12 @@ export async function getCompanyJobQuota(
     planName,
     jobPostLimit,
     totalJobsCount,
+    lifetimeNonDraftJobsCount,
     activeJobsCount,
     remainingJobs,
     isLimitReached,
+    lastJobCreatedAt,
+    nextEligiblePostAt,
+    cooldownDaysRemaining,
   }
 }

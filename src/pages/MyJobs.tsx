@@ -1,4 +1,5 @@
 import type { FC } from 'react'
+import { formatQuotaDate } from '../lib/jobQuotaService'
 import './MyJobs.css'
 import {
   useMyJobs,
@@ -105,6 +106,8 @@ export const MyJobs: FC<MyJobsProps> = ({ onPostNewJob, onEditJob, onViewCandida
               <span>
                 {jobQuota.jobPostLimit === null
                   ? `${jobQuota.totalJobsCount} POSTED (UNLIMITED)`
+                  : jobQuota.planId === 'free' && jobQuota.isLimitReached && jobQuota.nextEligiblePostAt
+                  ? `NEXT FREE POST: ${formatQuotaDate(jobQuota.nextEligiblePostAt).toUpperCase()}`
                   : `${jobQuota.totalJobsCount}/${jobQuota.jobPostLimit} TOTAL JOBS`}
               </span>
             </span>
@@ -151,7 +154,17 @@ export const MyJobs: FC<MyJobsProps> = ({ onPostNewJob, onEditJob, onViewCandida
                   lock
                 </span>
                 <span>
-                  <strong>Job Posting Limit Reached:</strong> You have posted {jobQuota.totalJobsCount} of {jobQuota.jobPostLimit} total jobs allowed on your {jobQuota.planName}. Upgrade your plan to post more jobs.
+                  {jobQuota.planId === 'free' && jobQuota.nextEligiblePostAt ? (
+                    <>
+                      <strong>30-Day Free Plan Cooldown Active:</strong> Your last free job was created on{' '}
+                      <strong>{formatQuotaDate(jobQuota.lastJobCreatedAt)}</strong>. You can post your next free job on{' '}
+                      <strong>{formatQuotaDate(jobQuota.nextEligiblePostAt)}</strong> ({jobQuota.cooldownDaysRemaining} day{jobQuota.cooldownDaysRemaining === 1 ? '' : 's'} remaining), or upgrade your plan to post immediately.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Job Posting Limit Reached:</strong> You have posted {jobQuota.totalJobsCount} of {jobQuota.jobPostLimit} total jobs allowed on your {jobQuota.planName}. Upgrade your plan to post more jobs.
+                    </>
+                  )}
                 </span>
               </div>
               {onNavigateToSubscription && (

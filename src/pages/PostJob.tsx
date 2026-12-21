@@ -1,4 +1,5 @@
 import { useState, type FC } from 'react'
+import { formatQuotaDate } from '../lib/jobQuotaService'
 import './PostJob.css'
 import {
   usePostJob,
@@ -251,6 +252,8 @@ export const PostJob: FC<PostJobProps> = ({ jobIdToEdit, onCancel, onSuccess, on
                 <span>
                   {quota.jobPostLimit === null
                     ? 'UNLIMITED CREDITS'
+                    : quota.planId === 'free' && quota.isLimitReached && quota.nextEligiblePostAt
+                    ? `NEXT FREE POST: ${formatQuotaDate(quota.nextEligiblePostAt).toUpperCase()} (${quota.cooldownDaysRemaining}D LEFT)`
                     : `${quota.remainingJobs ?? 0} OF ${quota.jobPostLimit} CREDIT${quota.jobPostLimit === 1 ? '' : 'S'} REMAINING`}
                 </span>
               </span>
@@ -284,8 +287,18 @@ export const PostJob: FC<PostJobProps> = ({ jobIdToEdit, onCancel, onSuccess, on
                   lock
                 </span>
                 <span>
-                  <strong>No Job Post Credits Remaining:</strong> Your {quota.planName} has used {quota.totalJobsCount} of {quota.jobPostLimit} allowed job post credit{quota.jobPostLimit === 1 ? '' : 's'} (0 remaining).
-                  You can save this job as a draft, or upgrade your plan to publish.
+                  {quota.planId === 'free' && quota.nextEligiblePostAt ? (
+                    <>
+                      <strong>30-Day Free Plan Cooldown Active:</strong> Your previous free job was created on{' '}
+                      <strong>{formatQuotaDate(quota.lastJobCreatedAt)}</strong>. You can publish your next free job after 30 days on{' '}
+                      <strong>{formatQuotaDate(quota.nextEligiblePostAt)}</strong> ({quota.cooldownDaysRemaining} day{quota.cooldownDaysRemaining === 1 ? '' : 's'} remaining), save this as a draft, or upgrade your plan to publish immediately.
+                    </>
+                  ) : (
+                    <>
+                      <strong>No Job Post Credits Remaining:</strong> Your {quota.planName} has used {quota.totalJobsCount} of {quota.jobPostLimit} allowed job post credit{quota.jobPostLimit === 1 ? '' : 's'} (0 remaining).
+                      You can save this job as a draft, or upgrade your plan to publish.
+                    </>
+                  )}
                 </span>
               </div>
               {onNavigateToSubscription && (
@@ -1393,21 +1406,53 @@ export const PostJob: FC<PostJobProps> = ({ jobIdToEdit, onCancel, onSuccess, on
               </span>
             </div>
             <h2 id="quota-modal-title" style={{ fontFamily: 'Hanken Grotesk', fontSize: '22px', color: '#1a1c1e', margin: '0 0 10px' }}>
-              Job Posting Limit Reached
+              {quota?.planId === 'free' && quota?.nextEligiblePostAt
+                ? 'Next Free Job Unlocks After 30 Days'
+                : 'Job Posting Limit Reached'}
             </h2>
             <p style={{ fontSize: '14px', color: '#424753', margin: '0 0 16px', lineHeight: '1.5' }}>
-              Your workspace is currently on the <strong>{quota?.planName || 'Free Plan'}</strong>, which allows a total of{' '}
-              <strong>{quota?.jobPostLimit ?? 1} job post{quota?.jobPostLimit === 1 ? '' : 's'}</strong> for this billing period.
+              {quota?.planId === 'free' && quota?.nextEligiblePostAt ? (
+                <>
+                  On the <strong>Free Plan</strong>, you can post a new job once every{' '}
+                  <strong>30 days</strong> from your previous job&apos;s date of creation.
+                </>
+              ) : (
+                <>
+                  Your workspace is currently on the <strong>{quota?.planName || 'Free Plan'}</strong>, which allows a total of{' '}
+                  <strong>{quota?.jobPostLimit ?? 1} job post{quota?.jobPostLimit === 1 ? '' : 's'}</strong> for this billing period.
+                </>
+              )}
             </p>
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px', marginBottom: '20px', textAlign: 'left', fontSize: '13px', color: '#334155' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span>Total Jobs Posted:</span>
-                <strong style={{ color: '#dc2626' }}>{quota?.totalJobsCount || 1} / {quota?.jobPostLimit ?? 1}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Remaining Quota:</span>
-                <strong>0 jobs</strong>
-              </div>
+              {quota?.planId === 'free' && quota?.nextEligiblePostAt ? (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span>Previous Job Created:</span>
+                    <strong>{formatQuotaDate(quota.lastJobCreatedAt)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span>Next Free Job Unlocks:</span>
+                    <strong style={{ color: '#00418f' }}>{formatQuotaDate(quota.nextEligiblePostAt)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Cooldown Remaining:</span>
+                    <strong style={{ color: '#dc2626' }}>
+                      {quota.cooldownDaysRemaining} day{quota.cooldownDaysRemaining === 1 ? '' : 's'}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span>Total Jobs Posted:</span>
+                    <strong style={{ color: '#dc2626' }}>{quota?.totalJobsCount || 1} / {quota?.jobPostLimit ?? 1}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Remaining Quota:</span>
+                    <strong>0 jobs</strong>
+                  </div>
+                </>
+              )}
             </div>
             <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px', lineHeight: '1.4' }}>
               To publish this job immediately, upgrade to <strong>Starter (2 jobs)</strong>, <strong>Professional (5 jobs)</strong>, or <strong>Unlimited</strong>. You can also save this requisition as a draft for now.

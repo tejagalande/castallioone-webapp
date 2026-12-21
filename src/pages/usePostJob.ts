@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { generateJobEmbedding } from '../lib/jobEmbeddingService'
-import { getCompanyJobQuota, type CompanyJobQuota } from '../lib/jobQuotaService'
+import { getCompanyJobQuota, formatQuotaDate, type CompanyJobQuota } from '../lib/jobQuotaService'
 
 export interface CandidatePreview {
   id: string
@@ -1298,9 +1298,15 @@ export function usePostJob(onSuccess?: () => void, jobIdToEdit?: string | null) 
     // 0. Fast pre-check: if this action consumes a job post credit and cached quota shows 0 credits left, block immediately before form validation
     if (requiresJobCredit && quota && (quota.isLimitReached || (quota.remainingJobs !== null && quota.remainingJobs <= 0))) {
       setIsQuotaExceededModalOpen(true)
-      showToast(
-        `No job post credits remaining (${quota.totalJobsCount}/${quota.jobPostLimit} used on ${quota.planName}). Please upgrade your plan to publish.`
-      )
+      if (quota.planId === 'free' && quota.nextEligiblePostAt) {
+        showToast(
+          `Free Plan 30-day cooldown active: You can post your next free job on ${formatQuotaDate(quota.nextEligiblePostAt)} (${quota.cooldownDaysRemaining} day${quota.cooldownDaysRemaining === 1 ? '' : 's'} left), or upgrade your plan to publish immediately.`
+        )
+      } else {
+        showToast(
+          `No job post credits remaining (${quota.totalJobsCount}/${quota.jobPostLimit} used on ${quota.planName}). Please upgrade your plan to publish.`
+        )
+      }
       return
     }
 
@@ -1340,9 +1346,15 @@ export function usePostJob(onSuccess?: () => void, jobIdToEdit?: string | null) 
 
         if (currentQuota.isLimitReached || (currentQuota.remainingJobs !== null && currentQuota.remainingJobs <= 0)) {
           setIsQuotaExceededModalOpen(true)
-          showToast(
-            `Plan limit reached: You have used ${currentQuota.totalJobsCount} of ${currentQuota.jobPostLimit} job post credits allowed on your ${currentQuota.planName}. Please upgrade to publish.`
-          )
+          if (currentQuota.planId === 'free' && currentQuota.nextEligiblePostAt) {
+            showToast(
+              `Free Plan allows 1 new job every 30 days. Next free job post unlocks on ${formatQuotaDate(currentQuota.nextEligiblePostAt)} (${currentQuota.cooldownDaysRemaining} day${currentQuota.cooldownDaysRemaining === 1 ? '' : 's'} remaining).`
+            )
+          } else {
+            showToast(
+              `Plan limit reached: You have used ${currentQuota.totalJobsCount} of ${currentQuota.jobPostLimit} job post credits allowed on your ${currentQuota.planName}. Please upgrade to publish.`
+            )
+          }
           return
         }
       }
@@ -1375,6 +1387,7 @@ export function usePostJob(onSuccess?: () => void, jobIdToEdit?: string | null) 
           : ['Commercial']
         const finalProjectTypeString = finalProjectTypes.join(', ')
 
+        const publishTimestampIso = new Date().toISOString()
         const updatePayload = {
           title: title.trim(),
           category: category.trim(),
@@ -1394,9 +1407,12 @@ export function usePostJob(onSuccess?: () => void, jobIdToEdit?: string | null) 
           responsibilities: responsibilities.trim(),
           about_us: whatWeOffer.trim() || null,
           status: newStatus,
-          updated_at: new Date().toISOString(),
+          updated_at: publishTimestampIso,
           ...(wasDraft
-            ? { expires_at: new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000).toISOString() }
+            ? {
+                created_at: publishTimestampIso,
+                expires_at: new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000).toISOString(),
+              }
             : {}),
         }
 

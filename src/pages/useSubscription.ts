@@ -50,14 +50,14 @@ export const ENTERPRISE_JOB_PLANS: EnterprisePlan[] = [
     subtitle: 'Explore the platform and basic features.',
     primaryBadge: {
       icon: 'work',
-      text: '1 Job Post',
+      text: '1 Job Post / 30 Days',
     },
     secondaryBadge: {
       icon: 'group',
       text: '3 CV Unlocks',
     },
     features: [
-      '1 Job Post',
+      '1 Job Post every 30 days',
       'Standard Candidate Search',
       'Basic Search Filters',
       '3 CV Unlocks',
