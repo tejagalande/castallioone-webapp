@@ -69,20 +69,33 @@ test('generateLftpScript enforces IPv4, classic PASV (prefer-epsv no), preserves
   // Properly escapes double quote in password
   assert.match(script, /open -u "u123456789","My\\"Secret\$Pass" "ftp:\/\/89\.116\.133\.19:21"/)
 
-  // Pass 1: Root mirror does NOT pass --delete (protects Hostinger .well-known/acme-challenge)
+  // Step 1: Uploads new assets/ first without --delete
   assert.match(
     script,
-    /mirror --reverse --verbose --parallel=3 --ignore-time --exclude "\^assets\/" --exclude "\^jobs\/" --exclude "\^blog\/" "\/home\/runner\/work\/app\/dist\/" \./
+    /mirror --reverse --transfer-all --verbose --parallel=3 "\/home\/runner\/work\/app\/dist\/assets\/" "assets"/
   )
 
-  // Explicitly guarantees .htaccess and .well-known/assetlinks.json
+  // Step 2: Root mirror uses --transfer-all (never --ignore-time alone) and does NOT pass --delete
+  assert.match(
+    script,
+    /mirror --reverse --transfer-all --verbose --parallel=3 --exclude "\^assets\/" --exclude "\^jobs\/" --exclude "\^blog\/" "\/home\/runner\/work\/app\/dist\/" \./
+  )
+
+  // Explicitly guarantees index.html, .htaccess, and .well-known/assetlinks.json
+  assert.match(script, /put -O \. "\/home\/runner\/work\/app\/dist\/index\.html"/)
   assert.match(script, /put -O \. "\/home\/runner\/work\/app\/dist\/\.htaccess"/)
   assert.match(script, /put -O \.well-known "\/home\/runner\/work\/app\/dist\/\.well-known\/assetlinks\.json"/)
 
-  // Pass 2: Scoped --delete ONLY on assets, jobs, and blog
+  // Step 3: Scoped --transfer-all --delete on jobs and blog
   assert.match(
     script,
-    /mirror --reverse --delete --verbose --parallel=3 --ignore-time "\/home\/runner\/work\/app\/dist\/jobs\/" "jobs"/
+    /mirror --reverse --transfer-all --delete --verbose --parallel=3 "\/home\/runner\/work\/app\/dist\/jobs\/" "jobs"/
+  )
+
+  // Step 4: Prunes stale old-hash files from assets/ after index.html is updated
+  assert.match(
+    script,
+    /mirror --reverse --delete --ignore-time --verbose --parallel=3 "\/home\/runner\/work\/app\/dist\/assets\/" "assets"/
   )
 })
 

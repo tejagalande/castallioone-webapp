@@ -1,6 +1,28 @@
 # ── Castallio One — Hostinger / Apache / LiteSpeed Rules ──
 <IfModule mod_mime.c>
-  AddType application/json .json
+  AddType application/json .json .webmanifest
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+  AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Always revalidate HTML entrypoints so browsers never reference a deleted JS bundle hash after deploy
+  <FilesMatch "\.(html|htm)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+
+  # Cache content-hashed static bundles aggressively
+  <FilesMatch "\.(js|mjs|css|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  # Service worker must not be marked immutable
+  <Files "OneSignalSDKWorker.js">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </Files>
 </IfModule>
 
 <IfModule mod_rewrite.c>
@@ -31,7 +53,12 @@
   RewriteRule ^resources/?$ /blog/ [R=301,L]
   RewriteRule ^resources/(.+)$ /blog/$1 [R=301,L]
 
-  # 6. SPA fallback for non-static paths
+  # 6. Never rewrite missing /assets/* or module/stylesheet files to /index.html (prevents text/html MIME errors)
+  RewriteRule ^assets/ - [L]
+  RewriteCond %{REQUEST_URI} \.(js|mjs|css|map|wasm)$ [NC]
+  RewriteRule ^ - [L]
+
+  # 7. SPA fallback for non-static application routes
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

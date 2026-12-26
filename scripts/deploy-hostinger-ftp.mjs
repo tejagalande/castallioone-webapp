@@ -200,15 +200,31 @@ export function generateLftpScript({
   lines.push('set cmd:fail-exit yes')
 
   const posixLocalRoot = localDir.replace(/\\/g, '/').replace(/\/+$/, '')
+  const hasAssetsDir = existingLocalManagedDirs.includes('assets')
+  const contentDirs = existingLocalManagedDirs.filter((d) => d !== 'assets')
 
-  // Pass 1: Root static files & .well-known (NO --delete so Hostinger SSL acme-challenge & root files stay untouched)
+  // Step 1: Upload new hashed bundles to assets/ FIRST (without --delete yet)
+  // so new JS/CSS files exist on the server before index.html points to them.
+  if (hasAssetsDir) {
+    lines.push('set cmd:fail-exit no')
+    lines.push('mkdir -pf "assets"')
+    lines.push('set cmd:fail-exit yes')
+    lines.push(
+      `mirror --reverse --transfer-all --verbose --parallel=3` +
+        ` "${escapeLftpQuoted(`${posixLocalRoot}/assets`)}/" "assets"`
+    )
+  }
+
+  // Step 2: Upload all root static files with --transfer-all (CRITICAL: never use --ignore-time alone,
+  // because Vite's 8-char bundle hash keeps index.html the exact same byte size across builds!).
   lines.push(
-    `mirror --reverse --verbose --parallel=3 --ignore-time` +
+    `mirror --reverse --transfer-all --verbose --parallel=3` +
       ` --exclude "^assets/" --exclude "^jobs/" --exclude "^blog/"` +
       ` "${escapeLftpQuoted(posixLocalRoot)}/" .`
   )
 
-  // Guarantee critical hidden/dot files are always uploaded explicitly
+  // Explicitly overwrite index.html, .htaccess, and .well-known/assetlinks.json
+  lines.push(`put -O . "${escapeLftpQuoted(`${posixLocalRoot}/index.html`)}"`)
   if (hasHtaccess) {
     lines.push(`put -O . "${escapeLftpQuoted(`${posixLocalRoot}/.htaccess`)}"`)
   }
@@ -221,14 +237,22 @@ export function generateLftpScript({
     )
   }
 
-  // Pass 2: Build-managed subdirectories WITH --delete (prunes expired /jobs/<state>/<city>/<role> cleanly in C)
-  for (const subdir of existingLocalManagedDirs) {
+  // Step 3: Mirror SEO content directories (jobs/, blog/) with --transfer-all --delete
+  for (const subdir of contentDirs) {
     lines.push('set cmd:fail-exit no')
     lines.push(`mkdir -pf "${escapeLftpQuoted(subdir)}"`)
     lines.push('set cmd:fail-exit yes')
     lines.push(
-      `mirror --reverse --delete --verbose --parallel=3 --ignore-time` +
+      `mirror --reverse --transfer-all --delete --verbose --parallel=3` +
         ` "${escapeLftpQuoted(`${posixLocalRoot}/${subdir}`)}/" "${escapeLftpQuoted(subdir)}"`
+    )
+  }
+
+  // Step 4: Prune obsolete old-hash JS/CSS files from assets/ now that fresh index.html is live
+  if (hasAssetsDir) {
+    lines.push(
+      `mirror --reverse --delete --ignore-time --verbose --parallel=3` +
+        ` "${escapeLftpQuoted(`${posixLocalRoot}/assets`)}/" "assets"`
     )
   }
 
