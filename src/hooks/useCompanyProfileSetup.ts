@@ -16,13 +16,6 @@ export interface CompanyProfileData {
   linkedinUrl: string
   establishmentYear: string
   officeAddress: string
-  gstNumber: string // Optional
-  certificateType: 'MSME' | 'MCA'
-  certificateFile: File | null
-  certificateFileName: string
-  companyPan: string
-  panFile: File | null
-  panFileName: string
 }
 
 export interface UseCompanyProfileSetupProps {
@@ -43,19 +36,11 @@ const initialProfileData: CompanyProfileData = {
   linkedinUrl: '',
   establishmentYear: '',
   officeAddress: '',
-  gstNumber: '',
-  certificateType: 'MSME',
-  certificateFile: null,
-  certificateFileName: '',
-  companyPan: '',
-  panFile: null,
-  panFileName: '',
 }
 
 export const validateSingleField = (
   field: keyof CompanyProfileData,
-  value: unknown,
-  allData: CompanyProfileData
+  value: unknown
 ): string => {
   const strVal = typeof value === 'string' ? value.trim() : ''
 
@@ -119,31 +104,6 @@ export const validateSingleField = (
       if (strVal.length < 5) return 'Please enter a complete office address.'
       return ''
 
-    case 'certificateFileName':
-      if (!allData.certificateFile && !allData.certificateFileName) {
-        return 'Company verification certificate (MSME or MCA) is required.'
-      }
-      return ''
-
-    case 'companyPan': {
-      if (!strVal) return ''
-      const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i
-      if (!panRegex.test(strVal)) {
-        return 'Enter a valid 10-digit PAN (e.g. ABCDE1234F) or leave blank.'
-      }
-      return ''
-    }
-
-    case 'gstNumber': {
-      if (strVal) {
-        const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i
-        if (!gstRegex.test(strVal)) {
-          return 'Enter a valid 15-digit GSTIN (e.g. 22AAAAA0000A1Z5) or leave blank.'
-        }
-      }
-      return ''
-    }
-
     default:
       return ''
   }
@@ -158,13 +118,19 @@ export function useCompanyProfileSetup({
     const saved = localStorage.getItem('castallio_enterprise_profile')
     if (saved) {
       try {
-        const parsed = JSON.parse(saved)
+        const parsed = JSON.parse(saved) as Partial<CompanyProfileData>
         return {
-          ...initialProfileData,
-          ...parsed,
           companyLogo: null,
-          certificateFile: null,
-          panFile: null,
+          companyLogoPreview: parsed.companyLogoPreview || '',
+          companyName: parsed.companyName || '',
+          website: parsed.website || '',
+          email: parsed.email || '',
+          hrEmail: parsed.hrEmail || '',
+          companySize: parsed.companySize || '',
+          description: parsed.description || '',
+          linkedinUrl: parsed.linkedinUrl || '',
+          establishmentYear: parsed.establishmentYear || '',
+          officeAddress: parsed.officeAddress || '',
         }
       } catch {
         return initialProfileData
@@ -183,7 +149,7 @@ export function useCompanyProfileSetup({
       setFormData((prev) => {
         const updated = { ...prev, [field]: value }
         // Runtime validation check
-        const err = validateSingleField(field, value, updated)
+        const err = validateSingleField(field, value)
         setErrors((prevErr) => ({ ...prevErr, [field]: err }))
         return updated
       })
@@ -195,7 +161,7 @@ export function useCompanyProfileSetup({
   const handleBlur = useCallback(
     (field: keyof CompanyProfileData) => {
       setTouched((prev) => ({ ...prev, [field]: true }))
-      const err = validateSingleField(field, formData[field], formData)
+      const err = validateSingleField(field, formData[field])
       setErrors((prev) => ({ ...prev, [field]: err }))
     },
     [formData]
@@ -239,52 +205,6 @@ export function useCompanyProfileSetup({
     [showToast]
   )
 
-  const handleCertificateUpload = useCallback(
-    (file: File | null) => {
-      if (!file) {
-        setFormData((prev) => ({ ...prev, certificateFile: null, certificateFileName: '' }))
-        setErrors((prev) => ({ ...prev, certificateFileName: 'Company verification certificate is required.' }))
-        return
-      }
-
-      const validExtensions = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-      if (!validExtensions.includes(file.type) && !file.name.endsWith('.pdf')) {
-        showToast(
-          'Please upload a PDF or image file for MSME/MCA certificate.',
-          'error',
-          'Invalid Format'
-        )
-        return
-      }
-
-      setFormData((prev) => ({
-        ...prev,
-        certificateFile: file,
-        certificateFileName: file.name,
-      }))
-      setErrors((prev) => ({ ...prev, certificateFileName: '' }))
-      showToast(`Certificate attached: ${file.name}`, 'success', 'Document Attached')
-    },
-    [showToast]
-  )
-
-  const handlePanFileUpload = useCallback(
-    (file: File | null) => {
-      if (!file) {
-        setFormData((prev) => ({ ...prev, panFile: null, panFileName: '' }))
-        return
-      }
-
-      setFormData((prev) => ({
-        ...prev,
-        panFile: file,
-        panFileName: file.name,
-      }))
-      showToast(`PAN document attached: ${file.name}`, 'success', 'Document Attached')
-    },
-    [showToast]
-  )
-
   const validateAll = (): boolean => {
     const fieldsToValidate: (keyof CompanyProfileData)[] = [
       'companyName',
@@ -296,9 +216,6 @@ export function useCompanyProfileSetup({
       'linkedinUrl',
       'establishmentYear',
       'officeAddress',
-      'certificateFileName',
-      'companyPan',
-      'gstNumber',
     ]
 
     const newErrors: Partial<Record<keyof CompanyProfileData, string>> = {}
@@ -306,7 +223,7 @@ export function useCompanyProfileSetup({
 
     for (const f of fieldsToValidate) {
       newTouched[f] = true
-      const err = validateSingleField(f, formData[f], formData)
+      const err = validateSingleField(f, formData[f])
       if (err) {
         newErrors[f] = err
       }
@@ -331,7 +248,7 @@ export function useCompanyProfileSetup({
     if (!validateAll()) return
 
     setIsSubmitting(true)
-    showToast('Uploading documents and creating enterprise records...', 'info', 'Processing')
+    showToast('Saving company profile and creating enterprise records...', 'info', 'Processing')
 
     try {
       let ownerId = propUserId
@@ -344,7 +261,7 @@ export function useCompanyProfileSetup({
         throw new Error('Authentication session not found. Please log in again.')
       }
 
-      // 1. Upload files and save company details to Supabase DB & Storage
+      // 1. Upload logo (if provided) and save company details to Supabase DB
       await saveCompanyProfile(ownerId, formData)
 
       // 2. Cache completed profile locally
@@ -358,11 +275,6 @@ export function useCompanyProfileSetup({
         linkedinUrl: formData.linkedinUrl,
         establishmentYear: formData.establishmentYear,
         officeAddress: formData.officeAddress,
-        gstNumber: formData.gstNumber,
-        companyPan: formData.companyPan.toUpperCase(),
-        certificateType: formData.certificateType,
-        certificateFileName: formData.certificateFileName,
-        panFileName: formData.panFileName,
         updatedAt: new Date().toISOString(),
       }
 
@@ -398,8 +310,6 @@ export function useCompanyProfileSetup({
     updateField,
     handleBlur,
     handleLogoUpload,
-    handleCertificateUpload,
-    handlePanFileUpload,
     handleSubmit,
   }
 }

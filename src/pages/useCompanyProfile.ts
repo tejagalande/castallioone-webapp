@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
-import { uploadCompanyLogo, uploadCompanyDocument } from '../lib/companyService'
+import { uploadCompanyLogo } from '../lib/companyService'
 import { validateDomainExtension } from '../hooks/useWalkInDrives'
 
 export type CompanySize = '1-50' | '51-200' | '201-1000' | '1000+' | ''
@@ -169,10 +169,8 @@ export function useCompanyProfile() {
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSaving, setIsSaving] = useState<boolean>(false)
   const [isUploadingLogo, setIsUploadingLogo] = useState<boolean>(false)
-  const [isUploadingCertificate, setIsUploadingCertificate] = useState<boolean>(false)
-  const [isUploadingPan, setIsUploadingPan] = useState<boolean>(false)
 
-  const [activeTab, setActiveTab] = useState<'general' | 'documents' | 'preview'>('general')
+  const [activeTab, setActiveTab] = useState<'general' | 'preview'>('general')
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
@@ -343,7 +341,6 @@ export function useCompanyProfile() {
       { key: 'establishment_year', label: 'Founding Year', filled: Boolean(profile.establishment_year) },
       { key: 'office_address', label: 'Office / Studio Address', filled: Boolean(profile.office_address.trim()) },
       { key: 'description', label: 'Studio Narrative & About Us', filled: Boolean(profile.description.trim().length >= 20) },
-      { key: 'certificate_link', label: 'Business Registration Document', filled: Boolean(profile.certificate_link) },
     ]
 
     const completedCount = items.filter((i) => i.filled).length
@@ -450,62 +447,6 @@ export function useCompanyProfile() {
       setIsUploadingLogo(false)
     }
   }, [userId, updateProfileField, showToast])
-
-  // Document upload (Registration Certificate or PAN card) with atomic database persistence
-  const handleDocumentUpload = useCallback(
-    async (file: File, type: 'certificate' | 'pan_card') => {
-      if (!userId) {
-        showToast('Authentication required to upload document.')
-        return
-      }
-
-      if (type === 'certificate') {
-        setIsUploadingCertificate(true)
-      } else {
-        setIsUploadingPan(true)
-      }
-
-      try {
-        const publicUrl = await uploadCompanyDocument(userId, file, type)
-        const fieldKey = type === 'certificate' ? 'certificate_link' : 'pan_card_link'
-
-        // Persist to remote database
-        const { error: updateError } = await supabase
-          .from('companies')
-          .update({
-            [fieldKey]: publicUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('owner_id', userId)
-
-        if (updateError) {
-          console.warn(`Could not immediately update ${fieldKey} in DB:`, updateError.message)
-        }
-
-        updateProfileField(fieldKey, publicUrl)
-        setSavedSnapshot((prev) => ({
-          ...prev,
-          [fieldKey]: publicUrl,
-        }))
-        showToast(
-          type === 'certificate'
-            ? 'Registration certificate uploaded and saved.'
-            : 'PAN card document uploaded and saved.'
-        )
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : `${type} upload failed`
-        console.error('Document upload error:', msg)
-        showToast(msg)
-      } finally {
-        if (type === 'certificate') {
-          setIsUploadingCertificate(false)
-        } else {
-          setIsUploadingPan(false)
-        }
-      }
-    },
-    [userId, updateProfileField, showToast]
-  )
 
   // Save changes to Supabase
   const handleSaveAndPublish = useCallback(async () => {
@@ -637,8 +578,6 @@ export function useCompanyProfile() {
     isLoading,
     isSaving,
     isUploadingLogo,
-    isUploadingCertificate,
-    isUploadingPan,
     isDirty,
     completeness,
     activeTab,
@@ -650,7 +589,6 @@ export function useCompanyProfile() {
     updateProfileField,
     handleLogoUpload,
     handleRemoveLogo,
-    handleDocumentUpload,
     handleSaveAndPublish,
     handleDiscardChanges,
     fetchCompanyProfile,

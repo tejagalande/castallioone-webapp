@@ -1,5 +1,5 @@
 import { useState, useRef, type FC, type ChangeEvent } from 'react'
-import { useCompanyProfile, type CompanySize, type CertificateType } from './useCompanyProfile'
+import { useCompanyProfile, type CompanySize } from './useCompanyProfile'
 import { DeleteAccountModal } from '../components/DeleteAccountModal'
 import { deleteUserAccount } from '../lib/accountService'
 import './CompanyProfile.css'
@@ -18,8 +18,6 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
     isLoading,
     isSaving,
     isUploadingLogo,
-    isUploadingCertificate,
-    isUploadingPan,
     isDirty,
     completeness,
     activeTab,
@@ -30,12 +28,10 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
     updateProfileField,
     handleLogoUpload,
     handleRemoveLogo,
-    handleDocumentUpload,
     handleSaveAndPublish,
     handleDiscardChanges,
   } = useCompanyProfile()
 
-  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false)
 
   const handleDeleteAccount = async () => {
@@ -48,8 +44,6 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
   }
 
   const logoInputRef = useRef<HTMLInputElement>(null)
-  const certInputRef = useRef<HTMLInputElement>(null)
-  const panInputRef = useRef<HTMLInputElement>(null)
 
   const handleLogoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -58,49 +52,11 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
     }
   }
 
-  const handleCertFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      handleDocumentUpload(file, 'certificate')
-    }
-  }
-
-  const handlePanFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      handleDocumentUpload(file, 'pan_card')
-    }
-  }
-
   const getCompanyInitials = (name: string): string => {
     if (!name) return 'CO'
     const parts = name.trim().split(/\s+/)
     if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
     return (parts[0][0] + parts[1][0]).toUpperCase()
-  }
-
-  const getFileNameFromUrl = (url: string): string => {
-    if (!url) return ''
-    try {
-      const cleanUrl = url.split('?')[0]
-      const parts = cleanUrl.split('/')
-      return decodeURIComponent(parts[parts.length - 1] || 'Document')
-    } catch {
-      return 'Document'
-    }
-  }
-
-  const isImageUrl = (url: string): boolean => {
-    if (!url) return false
-    const clean = url.split('?')[0].toLowerCase()
-    return (
-      clean.endsWith('.png') ||
-      clean.endsWith('.jpg') ||
-      clean.endsWith('.jpeg') ||
-      clean.endsWith('.webp') ||
-      clean.endsWith('.gif') ||
-      clean.endsWith('.svg')
-    )
   }
 
   if (isLoading) {
@@ -163,7 +119,6 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
           {/* Tabs Bar Skeleton */}
           <nav className="cp-tabs-bar" style={{ display: 'flex', gap: '12px' }}>
             <div className="cp-shimmer" style={{ width: '200px', height: '42px', borderRadius: '8px' }} />
-            <div className="cp-shimmer" style={{ width: '210px', height: '42px', borderRadius: '8px' }} />
             <div className="cp-shimmer" style={{ width: '180px', height: '42px', borderRadius: '8px' }} />
           </nav>
 
@@ -240,27 +195,13 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
         </aside>
       )}
 
-      {/* Hidden File Inputs */}
+      {/* Hidden File Input */}
       <input
         ref={logoInputRef}
         type="file"
         accept="image/png,image/jpeg,image/svg+xml,image/webp"
         style={{ display: 'none' }}
         onChange={handleLogoFileChange}
-      />
-      <input
-        ref={certInputRef}
-        type="file"
-        accept="application/pdf,image/png,image/jpeg"
-        style={{ display: 'none' }}
-        onChange={handleCertFileChange}
-      />
-      <input
-        ref={panInputRef}
-        type="file"
-        accept="application/pdf,image/png,image/jpeg"
-        style={{ display: 'none' }}
-        onChange={handlePanFileChange}
       />
 
       {/* ── 1. Top Action & Navigation Control Bar ── */}
@@ -553,22 +494,6 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
 
           <button
             type="button"
-            className={`btn-cp-tab ${activeTab === 'documents' ? 'active' : ''}`}
-            onClick={() => setActiveTab('documents')}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              verified_user
-            </span>
-            <span>Tax &amp; Legal Verification</span>
-            {profile.certificate_link && (
-              <span style={{ fontSize: '10px', background: '#d1fae5', color: '#065f46', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                DOCS ATTACHED
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
             className={`btn-cp-tab ${activeTab === 'preview' ? 'active' : ''}`}
             onClick={() => setIsPreviewModalOpen(true)}
           >
@@ -737,378 +662,7 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
                     </div>
                   </div>
                 </section>
-
-                {/* PANEL 3: Company Legal & Tax Documents (Always visible on overview) */}
-                <section className="cp-panel-card" aria-label="Company Uploaded Documents">
-                  <div className="cp-panel-header">
-                    <div>
-                      <span style={{ fontFamily: 'JetBrains Mono', fontSize: '11px', color: '#00418f', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        VERIFIED ATTACHMENTS
-                      </span>
-                      <h2 className="cp-panel-headline">Company Registration &amp; Tax Documents</h2>
-                    </div>
-                    {profile.certificate_link && (
-                      <span style={{ fontFamily: 'JetBrains Mono', fontSize: '11px', background: '#d1fae5', color: '#065f46', padding: '4px 8px', borderRadius: '4px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>verified</span>
-                        VERIFIED
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    {/* Document 1: Registration Certificate */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '12px', background: '#f3f3f6', border: '1px solid #c2c6d5', gap: '16px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
-                        <div style={{ width: '52px', height: '52px', borderRadius: '8px', background: '#ffffff', border: '1px solid #c2c6d5', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                          {profile.certificate_link && isImageUrl(profile.certificate_link) ? (
-                            <img src={profile.certificate_link} alt="Certificate thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span className="material-symbols-outlined" style={{ fontSize: '28px', color: profile.certificate_link ? '#00418f' : '#727784' }}>
-                              {profile.certificate_link ? 'description' : 'upload_file'}
-                            </span>
-                          )}
-                        </div>
-
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontFamily: 'Hanken Grotesk', fontSize: '14px', fontWeight: 700, color: '#1a1c1e' }}>
-                              {profile.certificate_type === 'MCA' ? 'MCA Certificate of Incorporation' : 'MSME Registration Certificate'}
-                            </span>
-                            {profile.certificate_link ? (
-                              <span style={{ fontFamily: 'JetBrains Mono', fontSize: '10px', background: '#d1fae5', color: '#065f46', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                ATTACHED
-                              </span>
-                            ) : (
-                              <span style={{ fontFamily: 'JetBrains Mono', fontSize: '10px', background: '#ffdad6', color: '#ba1a1a', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                NOT ATTACHED
-                              </span>
-                            )}
-                          </div>
-                          <span style={{ fontSize: '12px', color: '#727784', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
-                            {profile.certificate_link ? getFileNameFromUrl(profile.certificate_link) : 'Official MSME or MCA registration document'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        {profile.certificate_link && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn-cp-secondary"
-                              onClick={() => setPreviewDoc({ title: `${profile.certificate_type} Registration Certificate`, url: profile.certificate_link })}
-                              style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600 }}
-                            >
-                              Preview Document
-                            </button>
-                            <a
-                              href={profile.certificate_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-cp-secondary"
-                              style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}
-                            >
-                              Open in New Tab
-                            </a>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-cp-secondary"
-                          onClick={() => certInputRef.current?.click()}
-                          disabled={isUploadingCertificate}
-                          style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600 }}
-                        >
-                          {isUploadingCertificate ? 'Uploading...' : profile.certificate_link ? 'Replace Document' : 'Upload Document'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Document 2: Company PAN Card */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '12px', background: '#f3f3f6', border: '1px solid #c2c6d5', gap: '16px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
-                        <div style={{ width: '52px', height: '52px', borderRadius: '8px', background: '#ffffff', border: '1px solid #c2c6d5', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                          {profile.pan_card_link && isImageUrl(profile.pan_card_link) ? (
-                            <img src={profile.pan_card_link} alt="PAN thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span className="material-symbols-outlined" style={{ fontSize: '28px', color: profile.pan_card_link ? '#00418f' : '#727784' }}>
-                              {profile.pan_card_link ? 'badge' : 'upload_file'}
-                            </span>
-                          )}
-                        </div>
-
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontFamily: 'Hanken Grotesk', fontSize: '14px', fontWeight: 700, color: '#1a1c1e' }}>
-                              Company PAN Card
-                            </span>
-                            {profile.pan_card_link ? (
-                              <span style={{ fontFamily: 'JetBrains Mono', fontSize: '10px', background: '#d1fae5', color: '#065f46', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                ATTACHED
-                              </span>
-                            ) : (
-                              <span style={{ fontFamily: 'JetBrains Mono', fontSize: '10px', background: '#eeeef0', color: '#727784', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-                                OPTIONAL
-                              </span>
-                            )}
-                          </div>
-                          <span style={{ fontSize: '12px', color: '#727784', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
-                            {profile.pan_card_link ? getFileNameFromUrl(profile.pan_card_link) : 'Permanent Account Number verification card'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        {profile.pan_card_link && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn-cp-secondary"
-                              onClick={() => setPreviewDoc({ title: 'Company PAN Card', url: profile.pan_card_link })}
-                              style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600 }}
-                            >
-                              Preview Document
-                            </button>
-                            <a
-                              href={profile.pan_card_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-cp-secondary"
-                              style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}
-                            >
-                              Open in New Tab
-                            </a>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-cp-secondary"
-                          onClick={() => panInputRef.current?.click()}
-                          disabled={isUploadingPan}
-                          style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 600 }}
-                        >
-                          {isUploadingPan ? 'Uploading...' : profile.pan_card_link ? 'Replace Document' : 'Upload Document'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </section>
               </>
-            )}
-
-            {activeTab === 'documents' && (
-              <section className="cp-panel-card" aria-label="Tax and Legal Documents">
-                <div className="cp-panel-header">
-                  <div>
-                    <span style={{ fontFamily: 'JetBrains Mono', fontSize: '11px', color: '#00418f', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      COMPLIANCE &amp; VERIFICATION
-                    </span>
-                    <h2 className="cp-panel-headline">Enterprise Verification &amp; Tax Documents</h2>
-                  </div>
-                  {profile.certificate_link && (
-                    <span style={{ fontFamily: 'JetBrains Mono', fontSize: '11px', background: '#d1fae5', color: '#065f46', padding: '4px 8px', borderRadius: '4px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>verified</span>
-                      VERIFIED ATTACHMENTS
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {/* GST Number */}
-                  <div>
-                    <label className="cp-input-label">GST Identification Number (GSTIN)</label>
-                    <input
-                      type="text"
-                      className={`cp-form-input ${touched.gst_number && errors.gst_number ? 'cp-input-error' : ''}`}
-                      placeholder="e.g. 27ABCDE1234F1Z5 (Optional)"
-                      value={profile.gst_number}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        updateProfileField('gst_number', e.target.value.toUpperCase())
-                      }
-                      onBlur={() => handleBlur('gst_number')}
-                      style={{ maxWidth: '380px' }}
-                    />
-                    {touched.gst_number && errors.gst_number ? (
-                      <div className="cp-field-error">
-                        <span className="material-symbols-outlined">error</span>
-                        <span>{errors.gst_number}</span>
-                      </div>
-                    ) : (
-                      <span style={{ fontSize: '11px', color: '#727784', marginTop: '4px', display: 'block' }}>
-                        Applicable for tax invoices and business receipts.
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Business Registration Certificate Card */}
-                  <div style={{ padding: '16px', borderRadius: '12px', background: '#f3f3f6', border: '1px solid #c2c6d5' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-                      <div>
-                        <h3 style={{ margin: '0 0 4px 0', fontSize: '14px', fontFamily: 'Hanken Grotesk', fontWeight: 700 }}>
-                          Business Registration Document (MSME / MCA)
-                        </h3>
-                        <p style={{ margin: 0, fontSize: '12px', color: '#424753' }}>
-                          Upload certificate of incorporation, MSME Udyam registration, or partnership deed.
-                        </p>
-                      </div>
-
-                      {/* Certificate Type Selection */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <label style={{ fontSize: '12px', fontWeight: 600, color: '#424753' }}>Type:</label>
-                        <select
-                          className="cp-form-input"
-                          style={{ padding: '4px 10px', fontSize: '12px', width: 'auto' }}
-                          value={profile.certificate_type}
-                          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                            updateProfileField('certificate_type', e.target.value as CertificateType)
-                          }
-                        >
-                          <option value="MSME">MSME Udyam</option>
-                          <option value="MCA">MCA / Certificate of Incorporation</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '14px', padding: '12px', borderRadius: '8px', background: '#ffffff', border: '1px solid #d8e2ff', flexWrap: 'wrap' }}>
-                      <div style={{ width: '48px', height: '48px', borderRadius: '6px', background: '#f3f3f6', border: '1px solid #c2c6d5', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                        {profile.certificate_link && isImageUrl(profile.certificate_link) ? (
-                          <img src={profile.certificate_link} alt="Thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <span className="material-symbols-outlined" style={{ fontSize: '24px', color: profile.certificate_link ? '#00418f' : '#727784' }}>
-                            description
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ flex: 1, minWidth: '180px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '13px', fontWeight: 700, color: '#1a1c1e' }}>
-                            {profile.certificate_type} Document
-                          </span>
-                          {profile.certificate_link ? (
-                            <span style={{ fontSize: '10px', background: '#d1fae5', color: '#065f46', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                              VERIFIED
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: '10px', color: '#ba1a1a', fontWeight: 600 }}>Missing</span>
-                          )}
-                        </div>
-                        <span style={{ fontSize: '11px', color: '#727784', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {profile.certificate_link ? getFileNameFromUrl(profile.certificate_link) : 'No certificate attached'}
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {profile.certificate_link && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn-cp-secondary"
-                              onClick={() => setPreviewDoc({ title: `${profile.certificate_type} Registration Certificate`, url: profile.certificate_link })}
-                              style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600 }}
-                            >
-                              Preview Document
-                            </button>
-                            <a
-                              href={profile.certificate_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-cp-secondary"
-                              style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}
-                            >
-                              Open in New Tab
-                            </a>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-cp-secondary"
-                          onClick={() => certInputRef.current?.click()}
-                          disabled={isUploadingCertificate}
-                          style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600 }}
-                        >
-                          {isUploadingCertificate ? 'Uploading...' : profile.certificate_link ? 'Replace Document' : 'Upload Document'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Company PAN Document Card */}
-                  <div style={{ padding: '16px', borderRadius: '12px', background: '#f3f3f6', border: '1px solid #c2c6d5' }}>
-                    <div>
-                      <h3 style={{ margin: '0 0 4px 0', fontSize: '14px', fontFamily: 'Hanken Grotesk', fontWeight: 700 }}>
-                        Company PAN Card Document
-                      </h3>
-                      <p style={{ margin: 0, fontSize: '12px', color: '#424753' }}>
-                        Attach firm or corporate Permanent Account Number card.
-                      </p>
-                    </div>
-
-                    <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '14px', padding: '12px', borderRadius: '8px', background: '#ffffff', border: '1px solid #d8e2ff', flexWrap: 'wrap' }}>
-                      <div style={{ width: '48px', height: '48px', borderRadius: '6px', background: '#f3f3f6', border: '1px solid #c2c6d5', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                        {profile.pan_card_link && isImageUrl(profile.pan_card_link) ? (
-                          <img src={profile.pan_card_link} alt="Thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <span className="material-symbols-outlined" style={{ fontSize: '24px', color: profile.pan_card_link ? '#00418f' : '#727784' }}>
-                            badge
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ flex: 1, minWidth: '180px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '13px', fontWeight: 700, color: '#1a1c1e' }}>
-                            Permanent Account Number (PAN)
-                          </span>
-                          {profile.pan_card_link ? (
-                            <span style={{ fontSize: '10px', background: '#d1fae5', color: '#065f46', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                              ATTACHED
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: '10px', color: '#727784' }}>Optional</span>
-                          )}
-                        </div>
-                        <span style={{ fontSize: '11px', color: '#727784', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {profile.pan_card_link ? getFileNameFromUrl(profile.pan_card_link) : 'No PAN card attached'}
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {profile.pan_card_link && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn-cp-secondary"
-                              onClick={() => setPreviewDoc({ title: 'Company PAN Card', url: profile.pan_card_link })}
-                              style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600 }}
-                            >
-                              Preview Document
-                            </button>
-                            <a
-                              href={profile.pan_card_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-cp-secondary"
-                              style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}
-                            >
-                              Open in New Tab
-                            </a>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-cp-secondary"
-                          onClick={() => panInputRef.current?.click()}
-                          disabled={isUploadingPan}
-                          style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600 }}
-                        >
-                          {isUploadingPan ? 'Uploading...' : profile.pan_card_link ? 'Replace Document' : 'Upload Document'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
             )}
           </div>
 
@@ -1237,94 +791,6 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
           </div>
         </div>
       </div>
-
-      {/* ═════════════════════════════════════════════════════════════════════════
-          MODAL: In-App Document Preview Modal
-          ═════════════════════════════════════════════════════════════════════════ */}
-      {previewDoc && (
-        <div
-          className="cp-modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setPreviewDoc(null)}
-        >
-          <div
-            className="cp-modal-window"
-            style={{ maxWidth: '850px', width: '92%' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="cp-modal-header">
-              <h3 className="cp-modal-title">{previewDoc.title}</h3>
-              <button
-                type="button"
-                className="btn-cp-modal-close"
-                onClick={() => setPreviewDoc(null)}
-                aria-label="Close document viewer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div
-              className="cp-modal-body"
-              style={{
-                padding: '16px',
-                minHeight: '400px',
-                maxHeight: '75vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: '#f8f9fa',
-              }}
-            >
-              {isImageUrl(previewDoc.url) ? (
-                <img
-                  src={previewDoc.url}
-                  alt={previewDoc.title}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '70vh',
-                    objectFit: 'contain',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.08)',
-                  }}
-                />
-              ) : (
-                <iframe
-                  src={previewDoc.url}
-                  title={previewDoc.title}
-                  style={{
-                    width: '100%',
-                    height: '70vh',
-                    border: 'none',
-                    borderRadius: '8px',
-                    background: '#ffffff',
-                  }}
-                />
-              )}
-            </div>
-
-            <div className="cp-modal-footer">
-              <a
-                href={previewDoc.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-cp-secondary"
-                style={{ textDecoration: 'none' }}
-              >
-                Open in New Tab ↗
-              </a>
-              <button
-                type="button"
-                className="btn-cp-primary"
-                onClick={() => setPreviewDoc(null)}
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ═════════════════════════════════════════════════════════════════════════
           MODAL: Candidate Public Dossier Preview

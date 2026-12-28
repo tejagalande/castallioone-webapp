@@ -364,104 +364,6 @@
   }
 }
 
-/* ── Modern Certificate Type Cards ── */
-.cert-type-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 4px;
-}
-
-.cert-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 18px;
-  background: #ffffff;
-  border: 1.5px solid rgba(194, 198, 213, 0.6);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  text-align: left;
-}
-
-.cert-card:hover {
-  border-color: #00418f;
-  background: #fbfcfe;
-  transform: translateY(-1px);
-}
-
-.cert-card.selected {
-  border-color: #00418f;
-  background: rgba(0, 65, 143, 0.03);
-  box-shadow: 0 0 0 1px #00418f, 0 4px 12px rgba(0, 65, 143, 0.08);
-}
-
-.cert-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.cert-icon-wrapper {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: rgba(0, 65, 143, 0.08);
-  color: #00418f;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-
-.cert-card.selected .cert-icon-wrapper {
-  background: #00418f;
-  color: #ffffff;
-}
-
-.cert-radio-indicator {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid rgba(194, 198, 213, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.cert-card.selected .cert-radio-indicator {
-  border-color: #00418f;
-  background: #00418f;
-}
-
-.cert-radio-indicator::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffffff;
-  display: none;
-}
-
-.cert-card.selected .cert-radio-indicator::after {
-  display: block;
-}
-
-.cert-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: #111827;
-}
-
-.cert-desc {
-  font-size: 12px;
-  color: #6b7280;
-  line-height: 16px;
-}
-
 /* ── Modern Year Picker ── */
 .year-picker-container {
   position: relative;
@@ -628,69 +530,6 @@
   color: #ffffff;
 }
 
-/* ── File Attachments Area ── */
-.file-upload-box {
-  border: 1px dashed rgba(194, 198, 213, 0.8);
-  background: #fbfcfe;
-  padding: 16px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.file-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.file-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  background: rgba(0, 65, 143, 0.08);
-  color: #00418f;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.file-name-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: #111827;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.file-prompt-text {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.file-attach-btn {
-  padding: 8px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #ffffff;
-  color: #00418f;
-  border: 1px solid rgba(0, 65, 143, 0.3);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.file-attach-btn:hover {
-  background: rgba(0, 65, 143, 0.05);
-  border-color: #00418f;
-}
-
 /* ── Submit Area ── */
 .setup-actions {
   display: flex;
@@ -748,16 +587,6 @@
   .logo-upload-wrapper {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .file-upload-box {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .file-attach-btn {
-    width: 100%;
-    text-align: center;
   }
 
   .setup-actions {

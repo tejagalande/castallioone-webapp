@@ -98,33 +98,6 @@ export async function uploadCompanyLogo(ownerId: string, file: File): Promise<st
 }
 
 /**
- * Uploads company document (Certificate or PAN) to 'company-documents' storage bucket.
- */
-export async function uploadCompanyDocument(
-  ownerId: string,
-  file: File,
-  docType: 'certificate' | 'pan_card'
-): Promise<string> {
-  const fileExt = file.name.split('.').pop() || 'pdf'
-  const fileName = `${docType}_${Date.now()}.${fileExt}`
-  const filePath = `${ownerId}/${fileName}`
-
-  const { error: uploadError } = await supabase.storage
-    .from('company-documents')
-    .upload(filePath, file, {
-      upsert: true,
-      cacheControl: '3600',
-    })
-
-  if (uploadError) {
-    throw new Error(`${docType} upload failed: ${uploadError.message}`)
-  }
-
-  const { data } = supabase.storage.from('company-documents').getPublicUrl(filePath)
-  return data.publicUrl
-}
-
-/**
  * Inserts / updates the company record and updates user_profiles.
  */
 export async function saveCompanyProfile(ownerId: string, data: CompanyProfileData): Promise<void> {
@@ -134,21 +107,7 @@ export async function saveCompanyProfile(ownerId: string, data: CompanyProfileDa
     logoUrl = await uploadCompanyLogo(ownerId, data.companyLogo)
   }
 
-  // 2. Upload Certificate
-  if (!data.certificateFile) {
-    throw new Error('Please attach your MSME or MCA registration document.')
-  }
-  const certificateUrl = await uploadCompanyDocument(ownerId, data.certificateFile, 'certificate')
-
-  // 3. Upload PAN doc if provided, or use PAN string as fallback
-  let panCardLink: string | null = null
-  if (data.panFile) {
-    panCardLink = await uploadCompanyDocument(ownerId, data.panFile, 'pan_card')
-  } else if (data.companyPan?.trim()) {
-    panCardLink = data.companyPan.trim()
-  }
-
-  // 4. Upsert into companies table
+  // 2. Upsert into companies table
   const companyPayload = {
     owner_id: ownerId,
     name: data.companyName.trim(),
@@ -163,10 +122,6 @@ export async function saveCompanyProfile(ownerId: string, data: CompanyProfileDa
     is_profile_complete: true,
     establishment_year: parseInt(data.establishmentYear, 10),
     office_address: data.officeAddress.trim(),
-    gst_number: data.gstNumber.trim() || null,
-    certificate_link: certificateUrl,
-    certificate_type: data.certificateType || 'MSME', // 'MSME' | 'MCA'
-    pan_card_link: panCardLink,
     updated_at: new Date().toISOString(),
   }
 
@@ -178,7 +133,7 @@ export async function saveCompanyProfile(ownerId: string, data: CompanyProfileDa
     throw new Error(`Failed to save company details: ${companyError.message}`)
   }
 
-  // 5. Upsert into user_profiles table
+  // 3. Upsert into user_profiles table
   const profilePayload = {
     id: ownerId,
     role: 'company',
