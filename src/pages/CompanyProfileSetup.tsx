@@ -319,10 +319,10 @@ export const CompanyProfileSetup: React.FC<CompanyProfileSetupProps> = ({
                     onBlur={() => handleBlur('companySize')}
                   >
                     <option value="">Select team size...</option>
-                    <option value="1-50">1-50 employees (Boutique Practice)</option>
-                    <option value="51-200">51-200 employees (Mid-sized Engineering)</option>
-                    <option value="201-1000">201-1000 employees (Large Multi-disciplinary)</option>
-                    <option value="1000+">1000+ employees (Global AEC Enterprise)</option>
+                    <option value="1-50">1-50 employees</option>
+                    <option value="51-200">51-200 employees</option>
+                    <option value="201-1000">201-1000 employees</option>
+                    <option value="1000+">1000+ employees</option>
                   </select>
                   {errors.companySize && (
                     <span className="field-error">

@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { usePublicJobs } from '../hooks/usePublicJobs'
 import { useSchema } from '../hooks/useSchema'
-import { fetchBlogPosts, formatBlogDate, type BlogPost } from '../lib/blogService'
 import { getTaxonomy, SITE_BASE_URL } from '../lib/normalization'
 import { trackAnalyticsEvent } from '../lib/analytics'
 import { resolveUserRole } from '../lib/roleService'
@@ -14,41 +13,10 @@ import './PublicHome.css'
 const PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.castallioone.app&pcampaignid=web_share'
 
-const FEATURED_CITIES = [
-  { name: 'Mumbai', stateSlug: 'maharashtra', citySlug: 'mumbai' },
-  { name: 'Pune', stateSlug: 'maharashtra', citySlug: 'pune' },
-  { name: 'Bengaluru', stateSlug: 'karnataka', citySlug: 'bengaluru' },
-  { name: 'Hyderabad', stateSlug: 'telangana', citySlug: 'hyderabad' },
-  { name: 'Chennai', stateSlug: 'tamil-nadu', citySlug: 'chennai' },
-  { name: 'Ahmedabad', stateSlug: 'gujarat', citySlug: 'ahmedabad' },
-  { name: 'New Delhi', stateSlug: 'delhi', citySlug: 'new-delhi' },
-  { name: 'Noida', stateSlug: 'uttar-pradesh', citySlug: 'noida' },
-  { name: 'Gurugram', stateSlug: 'haryana', citySlug: 'gurugram' },
-  { name: 'Kochi', stateSlug: 'kerala', citySlug: 'kochi' },
-]
-
-const FEATURED_ROLES = [
-  { name: 'Civil Engineer', slug: 'civil-engineer' },
-  { name: 'Site Engineer', slug: 'site-engineer' },
-  { name: 'Structural Engineer', slug: 'structural-engineer' },
-  { name: 'Architect', slug: 'architect' },
-  { name: 'Interior Designer', slug: 'interior-designer' },
-  { name: 'Mechanical Engineer', slug: 'mechanical-engineer' },
-  { name: 'HVAC Engineer', slug: 'hvac-engineer' },
-  { name: 'Electrical Engineer', slug: 'electrical-engineer' },
-  { name: 'MEP Coordinator', slug: 'mep-coordinator' },
-  { name: 'Construction Project Manager', slug: 'construction-project-manager' },
-  { name: 'Quantity Surveyor', slug: 'quantity-surveyor' },
-  { name: 'Planning Engineer', slug: 'planning-engineer' },
-  { name: 'BIM Coordinator', slug: 'bim-coordinator' },
-  { name: 'BIM Modeler', slug: 'bim-modeler' },
-]
-
 export const PublicHome: FC = () => {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const { activeJobs, counts, loading: jobsLoading } = usePublicJobs({ limit: 100 })
-  const [recentBlogs, setRecentBlogs] = useState<BlogPost[]>([])
   const [roleQuery, setRoleQuery] = useState('')
   const [cityQuery, setCityQuery] = useState('')
   const [dashboardPath, setDashboardPath] = useState<string>('/talent/dashboard')
@@ -112,20 +80,6 @@ export const PublicHome: FC = () => {
       isMounted = false
     }
   }, [authLoading, user, navigate])
-
-  useEffect(() => {
-    let isMounted = true
-    fetchBlogPosts()
-      .then((posts) => {
-        if (isMounted) setRecentBlogs(posts.slice(0, 4))
-      })
-      .catch(() => {
-        // Non-blocking blog preview
-      })
-    return () => {
-      isMounted = false
-    }
-  }, [])
 
   const taxonomy = useMemo(() => getTaxonomy(), [])
 
@@ -198,15 +152,6 @@ export const PublicHome: FC = () => {
           </Link>
 
           <nav className="ph-nav" aria-label="Primary navigation">
-            <Link to="/jobs/" className="ph-nav-link">
-              Find Jobs
-            </Link>
-            <Link to="/hire/" className="ph-nav-link">
-              Hire Talent
-            </Link>
-            <Link to="/blog" className="ph-nav-link">
-              Career Guides
-            </Link>
             {user ? (
               <Link to={dashboardPath} className="ph-btn-primary ph-btn-sm">
                 Dashboard
@@ -420,124 +365,6 @@ export const PublicHome: FC = () => {
             )}
           </div>
         </section>
-
-        {/* Explore Roles & Cities */}
-        <section className="ph-section" aria-labelledby="ph-explore-heading">
-          <div className="ph-container">
-            <h2 id="ph-explore-heading">Explore Roles &amp; Cities</h2>
-            <div className="ph-two-col">
-              <div>
-                <h3 className="ph-subhead">Popular AEC Occupations</h3>
-                <ul className="ph-chip-list">
-                  {FEATURED_ROLES.map((r) => (
-                    <li key={r.slug}>
-                      <Link to={`/jobs/role/${r.slug}/`} className="ph-chip">
-                        {r.name} Jobs
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3 className="ph-subhead">Major Construction &amp; Engineering Cities</h3>
-                <ul className="ph-chip-list">
-                  {FEATURED_CITIES.map((c) => (
-                    <li key={c.citySlug}>
-                      <Link to={`/jobs/${c.stateSlug}/${c.citySlug}/`} className="ph-chip">
-                        AEC Jobs in {c.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Employer Entry Point & Platform Standards */}
-        <section className="ph-section ph-section-alt" aria-labelledby="ph-trust-heading">
-          <div className="ph-container">
-            <div className="ph-two-col">
-              <div className="ph-callout-card">
-                <h2 id="ph-trust-heading">Built for Transparent AEC Hiring</h2>
-                <ul className="ph-trust-list">
-                  <li>
-                    <strong>Public Job Descriptions:</strong> Read complete role responsibilities,
-                    locations, and requirements before creating an account.
-                  </li>
-                  <li>
-                    <strong>Validated Locations &amp; Compensation:</strong> City-state mappings are
-                    validated against Indian location records, and unverified salaries are omitted
-                    from summaries until confirmed.
-                  </li>
-                  <li>
-                    <strong>Active Freshness Controls:</strong> Closed and expired listings are
-                    removed from active counts and clearly labelled.
-                  </li>
-                  <li>
-                    <strong>No Candidate Registration Fees:</strong> Creating a profile and applying
-                    to roles on Castallio One is free for professionals.
-                  </li>
-                </ul>
-              </div>
-
-              <div className="ph-callout-card ph-employer-card">
-                <h2>Hiring AEC Engineers, Architects or Site Teams?</h2>
-                <p>
-                  Publish structured requisitions across civil, architecture, interior design,
-                  mechanical, electrical, MEP, project management, and BIM — or submit an employer
-                  enquiry to connect with our hiring team.
-                </p>
-                <div className="ph-hero-ctas" style={{ justifyContent: 'flex-start' }}>
-                  <Link to="/hire/" className="ph-btn-primary">
-                    Hire Talent
-                  </Link>
-                  <Link to="/signup?role=employers" className="ph-btn-secondary">
-                    Create Employer Account
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Career Guides Preview */}
-        {recentBlogs.length > 0 && (
-          <section className="ph-section" aria-labelledby="ph-guides-heading">
-            <div className="ph-container">
-              <div className="ph-section-head">
-                <div>
-                  <h2 id="ph-guides-heading">AEC Career Resources &amp; Practical Guides</h2>
-                  <p>
-                    Portfolio checklists, role comparisons, and interview preparation across
-                    architecture, engineering, and construction.
-                  </p>
-                </div>
-                <Link to="/blog" className="ph-text-link">
-                  Visit the Blog →
-                </Link>
-              </div>
-
-              <div className="ph-blog-grid">
-                {recentBlogs.map((post) => (
-                  <article key={post.id} className="ph-blog-card">
-                    <span className="ph-badge">{post.category}</span>
-                    <h3>
-                      <Link to={`/blog/${post.slug}`}>{post.title}</Link>
-                    </h3>
-                    <p>{post.excerpt.replace(/\*\*/g, '')}</p>
-                    <div className="ph-blog-footer">
-                      <span>{formatBlogDate(post.published_at)}</span>
-                      <Link to={`/blog/${post.slug}`} className="ph-text-link">
-                        Read guide →
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
       </main>
 
       <footer className="ph-footer">

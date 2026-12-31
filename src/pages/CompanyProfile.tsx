@@ -398,10 +398,10 @@ export const CompanyProfile: FC<CompanyProfileProps> = () => {
                         onBlur={() => handleBlur('size')}
                       >
                         <option value="">Select team size...</option>
-                        <option value="1-50">1-50 Employees (Boutique / Specialist)</option>
-                        <option value="51-200">51-200 Employees (Growing Mid-tier)</option>
-                        <option value="201-1000">201-1,000 Employees (Large Enterprise)</option>
-                        <option value="1000+">1,000+ Employees (Global Multidisciplinary)</option>
+                        <option value="1-50">1-50 Employees</option>
+                        <option value="51-200">51-200 Employees</option>
+                        <option value="201-1000">201-1,000 Employees</option>
+                        <option value="1000+">1,000+ Employees</option>
                       </select>
                       {touched.size && errors.size && (
                         <div className="cp-field-error">
